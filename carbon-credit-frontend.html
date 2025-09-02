@@ -1,0 +1,1764 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Carbon Credit Exchange - Solana DApp</title>
+    
+    <!-- React -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    
+    <!-- Babel for JSX transformation -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- Enhanced Buffer polyfill with complete implementation -->
+    <script src="https://bundle.run/buffer@6.0.3"></script>
+    <script>
+        // Ensure global is defined
+        if (typeof global === 'undefined') {
+            window.global = window;
+        }
+        
+        // Ensure process is defined
+        if (typeof process === 'undefined') {
+            window.process = { 
+                env: {},
+                nextTick: function(fn) { setTimeout(fn, 0); },
+                version: 'v16.0.0',
+                browser: true
+            };
+        }
+        
+        // Complete Buffer polyfill implementation
+        (function() {
+            // If buffer is available from the bundle, use it
+            if (typeof buffer !== 'undefined' && buffer.Buffer) {
+                window.Buffer = buffer.Buffer;
+                
+                // Add missing methods if needed
+                if (!Buffer.isEncoding) {
+                    Buffer.isEncoding = function(encoding) {
+                        const encodings = ['ascii', 'utf8', 'utf-8', 'utf16le', 'ucs2', 'ucs-2', 
+                                         'base64', 'base64url', 'latin1', 'binary', 'hex'];
+                        return encodings.includes((encoding || '').toLowerCase());
+                    };
+                }
+                
+                if (!Buffer.isBuffer) {
+                    Buffer.isBuffer = function(obj) {
+                        return obj instanceof Buffer || 
+                               (obj && obj._isBuffer === true) ||
+                               (obj && typeof obj === 'object' && 
+                                typeof obj.copy === 'function' && 
+                                typeof obj.slice === 'function' && 
+                                typeof obj.readUInt8 === 'function');
+                    };
+                }
+                
+                if (!Buffer.concat) {
+                    Buffer.concat = function(list, length) {
+                        if (!Array.isArray(list)) {
+                            throw new TypeError('list argument must be an Array of Buffers');
+                        }
+                        
+                        if (list.length === 0) {
+                            return Buffer.alloc(0);
+                        }
+                        
+                        let totalLength = 0;
+                        if (length === undefined) {
+                            for (let i = 0; i < list.length; i++) {
+                                totalLength += list[i].length;
+                            }
+                        } else {
+                            totalLength = length;
+                        }
+                        
+                        const result = Buffer.alloc(totalLength);
+                        let offset = 0;
+                        for (let i = 0; i < list.length; i++) {
+                            const buf = list[i];
+                            buf.copy(result, offset);
+                            offset += buf.length;
+                            if (offset >= totalLength) break;
+                        }
+                        
+                        return result;
+                    };
+                }
+                
+                console.log('✓ Buffer polyfill configured successfully');
+            } else {
+                // Fallback: Create a minimal Buffer implementation
+                console.warn('Creating fallback Buffer implementation');
+                
+                class BufferPolyfill extends Uint8Array {
+                    constructor(arg, encodingOrOffset, length) {
+                        if (typeof arg === 'number') {
+                            super(arg);
+                        } else if (typeof arg === 'string') {
+                            const encoder = new TextEncoder();
+                            const data = encoder.encode(arg);
+                            super(data);
+                        } else if (Array.isArray(arg) || arg instanceof Uint8Array) {
+                            super(arg);
+                        } else {
+                            super(0);
+                        }
+                        this._isBuffer = true;
+                    }
+                    
+                    toString(encoding) {
+                        const decoder = new TextDecoder(encoding || 'utf-8');
+                        return decoder.decode(this);
+                    }
+                    
+                    slice(start, end) {
+                        return new BufferPolyfill(super.slice(start, end));
+                    }
+                    
+                    copy(target, targetStart = 0, sourceStart = 0, sourceEnd = this.length) {
+                        const source = this.subarray(sourceStart, sourceEnd);
+                        target.set(source, targetStart);
+                        return source.length;
+                    }
+                    
+                    readUInt8(offset) {
+                        return this[offset];
+                    }
+                    
+                    writeUInt8(value, offset) {
+                        this[offset] = value;
+                        return offset + 1;
+                    }
+                    
+                    toJSON() {
+                        return { type: 'Buffer', data: Array.from(this) };
+                    }
+                }
+                
+                BufferPolyfill.from = function(data, encoding) {
+                    return new BufferPolyfill(data, encoding);
+                };
+                
+                BufferPolyfill.alloc = function(size, fill, encoding) {
+                    const buf = new BufferPolyfill(size);
+                    if (fill !== undefined) {
+                        buf.fill(fill);
+                    }
+                    return buf;
+                };
+                
+                BufferPolyfill.allocUnsafe = function(size) {
+                    return new BufferPolyfill(size);
+                };
+                
+                BufferPolyfill.isBuffer = function(obj) {
+                    return obj instanceof BufferPolyfill || 
+                           (obj && obj._isBuffer === true);
+                };
+                
+                BufferPolyfill.isEncoding = function(encoding) {
+                    const encodings = ['ascii', 'utf8', 'utf-8', 'utf16le', 'ucs2', 'ucs-2', 
+                                     'base64', 'base64url', 'latin1', 'binary', 'hex'];
+                    return encodings.includes((encoding || '').toLowerCase());
+                };
+                
+                BufferPolyfill.concat = function(list, length) {
+                    if (!Array.isArray(list)) {
+                        throw new TypeError('list argument must be an Array of Buffers');
+                    }
+                    
+                    if (list.length === 0) {
+                        return BufferPolyfill.alloc(0);
+                    }
+                    
+                    let totalLength = 0;
+                    if (length === undefined) {
+                        for (let i = 0; i < list.length; i++) {
+                            totalLength += list[i].length;
+                        }
+                    } else {
+                        totalLength = length;
+                    }
+                    
+                    const result = BufferPolyfill.alloc(totalLength);
+                    let offset = 0;
+                    for (let i = 0; i < list.length; i++) {
+                        const buf = list[i];
+                        buf.copy(result, offset);
+                        offset += buf.length;
+                        if (offset >= totalLength) break;
+                    }
+                    
+                    return result;
+                };
+                
+                window.Buffer = BufferPolyfill;
+            }
+            
+            // Test Buffer functionality
+            try {
+                const testBuffer = Buffer.from("test");
+                console.log("✓ Buffer.from working:", testBuffer);
+                console.log("✓ Buffer.isEncoding('utf8'):", Buffer.isEncoding('utf8'));
+                console.log("✓ Buffer.isBuffer(testBuffer):", Buffer.isBuffer(testBuffer));
+                const concatTest = Buffer.concat([Buffer.from("hello"), Buffer.from("world")]);
+                console.log("✓ Buffer.concat working:", concatTest);
+            } catch (error) {
+                console.error("✗ Buffer test failed:", error);
+            }
+        })();
+    </script>
+    
+    <!-- Solana Web3.js -->
+    <script src="https://unpkg.com/@solana/web3.js@1.87.6/lib/index.iife.js"></script>
+    
+    <!-- Anchor Framework with improved loading -->
+    <script>
+        (async function() {
+            const anchorUrls = [
+                'https://unpkg.com/@coral-xyz/anchor@0.29.0/dist/browser/index.js',
+                'https://unpkg.com/@project-serum/anchor@0.25.0/dist/browser/index.js'
+            ];
+            
+            for (const url of anchorUrls) {
+                try {
+                    await new Promise((resolve, reject) => {
+                        const script = document.createElement('script');
+                        script.src = url;
+                        script.onload = () => {
+                            console.log(`✓ Loaded Anchor from ${url}`);
+                            
+                            // Try to find Anchor in various locations
+                            const anchorLib = window.anchor || window.Anchor || window['@coral-xyz/anchor'] || window['@project-serum/anchor'];
+                            
+                            if (anchorLib) {
+                                window.anchor = anchorLib;
+                                window.anchorLoaded = true;
+                                console.log('✓ Anchor library available');
+                                resolve();
+                            } else {
+                                reject(new Error('Anchor not found after loading'));
+                            }
+                        };
+                        script.onerror = () => reject(new Error(`Failed to load from ${url}`));
+                        document.head.appendChild(script);
+                    });
+                    break; // Success, stop trying other URLs
+                } catch (error) {
+                    console.warn(`Failed to load Anchor from ${url}:`, error.message);
+                }
+            }
+            
+            // If all attempts fail, create a mock Anchor
+            if (!window.anchor) {
+                console.warn('Creating mock Anchor implementation');
+                window.anchor = {
+                    BN: class BN {
+                        constructor(val) {
+                            this.value = typeof val === 'string' ? BigInt(val) : BigInt(val || 0);
+                        }
+                        toNumber() { 
+                            return Number(this.value); 
+                        }
+                        toString() { 
+                            return this.value.toString(); 
+                        }
+                        toArrayLike(ArrayType, endian = 'be', length = 8) {
+                            const result = new ArrayType(length);
+                            let val = this.value;
+                            
+                            if (endian === 'le') {
+                                for (let i = 0; i < length; i++) {
+                                    result[i] = Number(val & 0xFFn);
+                                    val = val >> 8n;
+                                }
+                            } else {
+                                for (let i = length - 1; i >= 0; i--) {
+                                    result[i] = Number(val & 0xFFn);
+                                    val = val >> 8n;
+                                }
+                            }
+                            
+                            return result;
+                        }
+                    }
+                };
+                window.anchorLoaded = true;
+            }
+        })();
+    </script>
+    
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            line-height: 1.6; 
+            color: #1a1a1a; 
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        
+        .container { 
+            max-width: 1200px; 
+            margin: 0 auto; 
+            padding: 20px; 
+        }
+        
+        .header { 
+            text-align: center; 
+            margin-bottom: 40px;
+            color: white;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+        
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+        }
+        
+        .wallet-info {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            margin-top: 10px;
+            flex-wrap: wrap;
+        }
+        
+        .card { 
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 16px; 
+            padding: 24px; 
+            margin-bottom: 24px; 
+            box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        
+        .card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 15px 50px rgba(0,0,0,0.15);
+        }
+        
+        .grid { 
+            display: grid; 
+            gap: 24px; 
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); 
+        }
+        
+        .form-group { 
+            margin-bottom: 16px; 
+        }
+        
+        .form-group label { 
+            display: block; 
+            margin-bottom: 4px; 
+            font-weight: 600;
+            color: #4a5568;
+        }
+        
+        .form-group input, 
+        .form-group textarea { 
+            width: 100%; 
+            padding: 10px 14px; 
+            border: 2px solid #e2e8f0; 
+            border-radius: 8px;
+            font-size: 14px;
+            transition: border-color 0.3s ease;
+        }
+        
+        .form-group input:focus,
+        .form-group textarea:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+        
+        .btn { 
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white; 
+            border: none; 
+            padding: 12px 24px; 
+            border-radius: 8px; 
+            cursor: pointer; 
+            font-size: 14px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+        }
+        
+        .btn:hover { 
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
+        }
+        
+        .btn:disabled { 
+            background: #cbd5e0; 
+            cursor: not-allowed;
+            box-shadow: none;
+            transform: none;
+        }
+        
+        .btn-secondary { 
+            background: linear-gradient(135deg, #718096 0%, #4a5568 100%);
+            box-shadow: 0 4px 15px rgba(71, 80, 96, 0.2);
+        }
+        
+        .btn-danger { 
+            background: linear-gradient(135deg, #f56565 0%, #e53e3e 100%);
+            box-shadow: 0 4px 15px rgba(245, 101, 101, 0.3);
+        }
+        
+        .btn-success { 
+            background: linear-gradient(135deg, #48bb78 0%, #38a169 100%);
+            box-shadow: 0 4px 15px rgba(72, 187, 120, 0.3);
+        }
+        
+        .status { 
+            padding: 6px 12px; 
+            border-radius: 20px; 
+            font-size: 12px; 
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .status-pending { 
+            background: linear-gradient(135deg, #fef3c7, #fbbf24);
+            color: #92400e; 
+        }
+        
+        .status-confirmed { 
+            background: linear-gradient(135deg, #d1fae5, #10b981);
+            color: #065f46; 
+        }
+        
+        .status-rejected { 
+            background: linear-gradient(135deg, #fee2e2, #ef4444);
+            color: #991b1b; 
+        }
+        
+        .status-fractionalized { 
+            background: linear-gradient(135deg, #dbeafe, #3b82f6);
+            color: #1e40af; 
+        }
+        
+        .batch-item { 
+            border: 2px solid #e5e7eb; 
+            border-radius: 12px; 
+            padding: 20px; 
+            margin-bottom: 16px;
+            background: rgba(255, 255, 255, 0.5);
+            transition: all 0.3s ease;
+        }
+        
+        .batch-item:hover {
+            border-color: #667eea;
+            background: rgba(255, 255, 255, 0.8);
+        }
+        
+        .wallet-status { 
+            text-align: center; 
+            padding: 60px 20px;
+            color: white;
+        }
+        
+        .wallet-status h1 {
+            font-size: 3rem;
+            margin-bottom: 20px;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+        
+        .wallet-status p {
+            font-size: 1.2rem;
+            margin-bottom: 30px;
+            opacity: 0.95;
+        }
+        
+        .admin-badge { 
+            background: linear-gradient(135deg, #fbbf24, #f59e0b);
+            color: white;
+            padding: 4px 10px; 
+            border-radius: 20px; 
+            font-size: 10px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .network-badge { 
+            background: linear-gradient(135deg, #8b5cf6, #7c3aed);
+            color: white; 
+            padding: 4px 10px; 
+            border-radius: 20px; 
+            font-size: 11px; 
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .error { 
+            color: #dc2626; 
+            font-size: 14px; 
+            margin: 16px 0;
+            background: linear-gradient(135deg, #fee2e2, #fecaca);
+            padding: 16px; 
+            border-radius: 12px;
+            border-left: 4px solid #dc2626;
+            animation: slideIn 0.3s ease;
+        }
+        
+        .success { 
+            color: #059669; 
+            font-size: 14px; 
+            margin: 16px 0;
+            background: linear-gradient(135deg, #d1fae5, #a7f3d0);
+            padding: 16px; 
+            border-radius: 12px;
+            border-left: 4px solid #059669;
+            animation: slideIn 0.3s ease;
+        }
+        
+        .info { 
+            color: #2563eb; 
+            font-size: 14px; 
+            margin: 16px 0;
+            background: linear-gradient(135deg, #dbeafe, #bfdbfe);
+            padding: 16px; 
+            border-radius: 12px;
+            border-left: 4px solid #2563eb;
+            animation: slideIn 0.3s ease;
+        }
+        
+        .warning { 
+            color: #d97706; 
+            background: linear-gradient(135deg, #fef3c7, #fde68a);
+            padding: 16px; 
+            border-radius: 12px; 
+            margin-bottom: 16px;
+            border-left: 4px solid #d97706;
+            animation: slideIn 0.3s ease;
+        }
+        
+        .loading { 
+            display: inline-block; 
+            width: 16px; 
+            height: 16px; 
+            border: 3px solid rgba(255,255,255,0.3);
+            border-top: 3px solid white;
+            border-radius: 50%; 
+            animation: spin 1s linear infinite; 
+            margin-left: 8px; 
+        }
+        
+        @keyframes spin { 
+            0% { transform: rotate(0deg); } 
+            100% { transform: rotate(360deg); } 
+        }
+        
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        .tx-link { 
+            color: #667eea; 
+            text-decoration: none; 
+            font-size: 12px;
+            font-weight: 600;
+            transition: color 0.3s ease;
+        }
+        
+        .tx-link:hover { 
+            color: #764ba2;
+            text-decoration: underline; 
+        }
+        
+        .system-status {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-top: 15px;
+            flex-wrap: wrap;
+        }
+        
+        .status-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            padding: 8px 16px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 20px;
+            backdrop-filter: blur(10px);
+        }
+        
+        .status-indicator {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+        
+        .status-indicator.success {
+            background: #10b981;
+            box-shadow: 0 0 10px #10b981;
+        }
+        
+        .status-indicator.warning {
+            background: #f59e0b;
+            box-shadow: 0 0 10px #f59e0b;
+        }
+        
+        .status-indicator.error {
+            background: #ef4444;
+            box-shadow: 0 0 10px #ef4444;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useMemo } = React;
+        
+        // Program ID for your smart contract
+        const PROGRAM_ID_STRING = "45bjXiYn5Y5LF67KN5NzM23Aw6UPNfvV1cu6fEMY4bd1";
+
+        // IDL (Interface Definition Language) for your program
+        const IDL = {
+            version: "0.1.0",
+            name: "carbon_credit_tokenizer",
+            instructions: [
+                {
+                    name: "initialize",
+                    accounts: [
+                        { name: "registry", isMut: true, isSigner: false },
+                        { name: "authority", isMut: true, isSigner: true },
+                        { name: "systemProgram", isMut: false, isSigner: false }
+                    ],
+                    args: []
+                },
+                {
+                    name: "mintEmptyBatch",
+                    accounts: [
+                        { name: "registry", isMut: true, isSigner: false },
+                        { name: "batch", isMut: true, isSigner: false },
+                        { name: "user", isMut: true, isSigner: true },
+                        { name: "systemProgram", isMut: false, isSigner: false }
+                    ],
+                    args: [
+                        { name: "nextId", type: "u64" }
+                    ]
+                },
+                {
+                    name: "updateBatchWithData",
+                    accounts: [
+                        { name: "registry", isMut: false, isSigner: false },
+                        { name: "batch", isMut: true, isSigner: false },
+                        { name: "verifier", isMut: false, isSigner: true }
+                    ],
+                    args: [
+                        { name: "serialNumber", type: "string" },
+                        { name: "quantity", type: "u64" },
+                        { name: "uri", type: "string" }
+                    ]
+                },
+                {
+                    name: "linkWithVintage",
+                    accounts: [
+                        { name: "registry", isMut: false, isSigner: false },
+                        { name: "batch", isMut: true, isSigner: false },
+                        { name: "verifier", isMut: false, isSigner: true }
+                    ],
+                    args: [
+                        { name: "projectVintageId", type: "u64" }
+                    ]
+                },
+                {
+                    name: "confirmBatch",
+                    accounts: [
+                        { name: "registry", isMut: false, isSigner: false },
+                        { name: "batch", isMut: true, isSigner: false },
+                        { name: "verifier", isMut: false, isSigner: true }
+                    ],
+                    args: []
+                },
+                {
+                    name: "rejectBatch",
+                    accounts: [
+                        { name: "registry", isMut: false, isSigner: false },
+                        { name: "batch", isMut: true, isSigner: false },
+                        { name: "verifier", isMut: false, isSigner: true }
+                    ],
+                    args: [
+                        { name: "comment", type: "string" }
+                    ]
+                },
+                {
+                    name: "fractionalizeBatch",
+                    accounts: [
+                        { name: "registry", isMut: false, isSigner: false },
+                        { name: "batch", isMut: true, isSigner: false },
+                        { name: "tokenMint", isMut: true, isSigner: false },
+                        { name: "tokenAccount", isMut: true, isSigner: false },
+                        { name: "owner", isMut: false, isSigner: true },
+                        { name: "tokenProgram", isMut: false, isSigner: false }
+                    ],
+                    args: []
+                }
+            ],
+            accounts: [
+                {
+                    name: "Registry",
+                    type: {
+                        kind: "struct",
+                        fields: [
+                            { name: "authority", type: "publicKey" },
+                            { name: "batchCounter", type: "u64" },
+                            { name: "bump", type: "u8" }
+                        ]
+                    }
+                },
+                {
+                    name: "Batch",
+                    type: {
+                        kind: "struct",
+                        fields: [
+                            { name: "tokenId", type: "u64" },
+                            { name: "owner", type: "publicKey" },
+                            { name: "status", type: { kind: "enum", variants: [
+                                { name: "Pending" },
+                                { name: "Confirmed" },
+                                { name: "Rejected" },
+                                { name: "Fractionalized" }
+                            ]}},
+                            { name: "quantity", type: "u64" },
+                            { name: "serialNumber", type: "string" },
+                            { name: "projectVintageId", type: "u64" },
+                            { name: "uri", type: "string" },
+                            { name: "bump", type: "u8" }
+                        ]
+                    }
+                }
+            ]
+        };
+
+        function App() {
+            const [librariesLoaded, setLibrariesLoaded] = useState(false);
+            const [wallet, setWallet] = useState(null);
+            const [connection, setConnection] = useState(null);
+            const [program, setProgram] = useState(null);
+            const [isAdmin, setIsAdmin] = useState(false);
+            const [registryData, setRegistryData] = useState(null);
+            const [batches, setBatches] = useState([]);
+            const [loading, setLoading] = useState(false);
+            const [error, setError] = useState("");
+            const [success, setSuccess] = useState("");
+            const [txSignature, setTxSignature] = useState("");
+            const [registryInitialized, setRegistryInitialized] = useState(false);
+            const [balance, setBalance] = useState(0);
+            const [systemStatus, setSystemStatus] = useState({
+                buffer: false,
+                solana: false,
+                anchor: false,
+                contracts: false
+            });
+
+            // Check if libraries are loaded
+            useEffect(() => {
+                let attempts = 0;
+                const maxAttempts = 20;
+                
+                const checkLibraries = () => {
+                    attempts++;
+                    console.log(`Library check attempt ${attempts}/${maxAttempts}`);
+                    
+                    // Update system status
+                    const status = {
+                        buffer: typeof Buffer !== 'undefined' && typeof Buffer.from === 'function' && typeof Buffer.isEncoding === 'function',
+                        solana: typeof solanaWeb3 !== 'undefined',
+                        anchor: window.anchorLoaded || false,
+                        contracts: false
+                    };
+                    
+                    setSystemStatus(status);
+                    
+                    if (status.buffer && status.solana) {
+                        if (window.anchorLoaded) {
+                            status.contracts = true;
+                            setSystemStatus(status);
+                            setLibrariesLoaded(true);
+                            console.log("All libraries loaded successfully");
+                        } else if (attempts >= maxAttempts) {
+                            // Proceed without Anchor for wallet-only mode
+                            setLibrariesLoaded(true);
+                            setError("Anchor library unavailable. Running in wallet-only mode.");
+                        } else {
+                            setTimeout(checkLibraries, 100);
+                        }
+                    } else if (attempts >= maxAttempts) {
+                        setError("Failed to load required libraries. Please refresh the page.");
+                    } else {
+                        setTimeout(checkLibraries, 100);
+                    }
+                };
+                
+                checkLibraries();
+            }, []);
+
+            // Auto-clear messages
+            useEffect(() => {
+                if (error) {
+                    const timer = setTimeout(() => setError(""), 10000);
+                    return () => clearTimeout(timer);
+                }
+            }, [error]);
+
+            useEffect(() => {
+                if (success) {
+                    const timer = setTimeout(() => {
+                        setSuccess("");
+                        setTxSignature("");
+                    }, 10000);
+                    return () => clearTimeout(timer);
+                }
+            }, [success]);
+
+            // Initialize connection
+            useEffect(() => {
+                if (librariesLoaded && systemStatus.solana) {
+                    const connection = new solanaWeb3.Connection("https://api.devnet.solana.com", "confirmed");
+                    setConnection(connection);
+                    console.log("Connected to Solana Devnet");
+                }
+            }, [librariesLoaded, systemStatus.solana]);
+
+            // Check wallet balance
+            const checkBalance = async () => {
+                if (!wallet || !connection) return;
+                try {
+                    const balance = await connection.getBalance(wallet);
+                    setBalance(balance / solanaWeb3.LAMPORTS_PER_SOL);
+                } catch (error) {
+                    console.error("Failed to get balance:", error);
+                }
+            };
+
+            // Initialize program when wallet connects
+            useEffect(() => {
+                if (wallet && connection) {
+                    if (systemStatus.contracts && window.anchor) {
+                        initializeProgram();
+                    }
+                    checkBalance();
+                }
+            }, [wallet, connection, systemStatus.contracts]);
+
+            const initializeProgram = async () => {
+                try {
+                    console.log("=== Initialize Program Debug Info ===");
+                    console.log("wallet:", wallet);
+                    console.log("connection:", connection);
+                    console.log("window.anchor:", window.anchor);
+                    console.log("window.anchorLoaded:", window.anchorLoaded);
+                    console.log("systemStatus:", systemStatus);
+                    
+                    console.log("Initializing program with real Anchor support...");
+                    
+                    if (!window.anchor) {
+                        throw new Error("Anchor library not loaded");
+                    }
+
+                    // Check if we have the required components
+                    const anchorLib = window.anchor;
+                    console.log("Anchor library keys:", Object.keys(anchorLib));
+                    
+                    let BN, Program, AnchorProvider;
+                    
+                    // Try to extract components
+                    if (anchorLib.BN && anchorLib.Program && anchorLib.AnchorProvider) {
+                        ({ BN, Program, AnchorProvider } = anchorLib);
+                        console.log("✓ Using direct Anchor exports");
+                    } else if (anchorLib.default) {
+                        ({ BN, Program, AnchorProvider } = anchorLib.default);
+                        console.log("✓ Using default exports");
+                    } else {
+                        throw new Error("Required Anchor components not available");
+                    }
+                    
+                    console.log("BN:", BN);
+                    console.log("Program:", Program);
+                    console.log("AnchorProvider:", AnchorProvider);
+
+                    if (!BN || !Program || !AnchorProvider) {
+                        throw new Error("Required Anchor components not available");
+                    }
+
+                    // Get Phantom provider
+                    const phantomProvider = window.phantom?.solana;
+                    if (!phantomProvider) {
+                        throw new Error("Phantom wallet not found");
+                    }
+                    
+                    console.log("Phantom provider:", phantomProvider);
+
+                    // Create Anchor provider
+                    const provider = new AnchorProvider(
+                        connection,
+                        phantomProvider,
+                        { commitment: "confirmed", preflightCommitment: "confirmed" }
+                    );
+                    
+                    console.log("Anchor provider created:", provider);
+
+                    // Create program instance
+                    const programId = new solanaWeb3.PublicKey(PROGRAM_ID_STRING);
+                    console.log("Program ID:", programId.toString());
+                    
+                    const program = new Program(IDL, programId, provider);
+                    
+                    console.log("✓ Program created successfully:", program.programId.toString());
+                    setProgram(program);
+                    
+                    // Store global references for easier access
+                    window.currentProgram = program;
+                    window.currentProvider = provider;
+                    
+                    // Update system status to show contracts are available
+                    setSystemStatus(prev => ({ ...prev, contracts: true }));
+
+                    // Check if registry exists
+                    await checkRegistryStatus(program);
+                    
+                    console.log("✓ Real smart contract integration enabled");
+                    
+                } catch (error) {
+                    console.error("Failed to initialize program:", error);
+                    setError(`Smart contract setup failed: ${error.message}. Running in demo mode.`);
+                    
+                    // Fallback to demo mode
+                    setRegistryInitialized(true);
+                    setRegistryData({
+                        authority: wallet,
+                        batchCounter: { toString: () => "0", toNumber: () => 0 }
+                    });
+                    setIsAdmin(true);
+                }
+            };
+
+            const checkRegistryStatus = async (program) => {
+                try {
+                    const [registryPDA] = solanaWeb3.PublicKey.findProgramAddressSync(
+                        [Buffer.from("registry")],
+                        program.programId
+                    );
+                    console.log("Registry PDA:", registryPDA.toString());
+
+                    const registry = await program.account.registry.fetch(registryPDA);
+                    console.log("Registry data:", registry);
+                    setRegistryData(registry);
+                    setRegistryInitialized(true);
+                    
+                    // Check if current wallet is the admin
+                    if (wallet && registry.authority.equals(wallet)) {
+                        setIsAdmin(true);
+                        console.log("Current wallet is admin");
+                    }
+                } catch (error) {
+                    console.log("Registry not initialized yet:", error.message);
+                    setRegistryInitialized(false);
+                }
+            };
+
+            const connectWallet = async () => {
+                try {
+                    setError("");
+                    setSuccess("");
+                    
+                    const provider = window.phantom?.solana;
+                    if (!provider) {
+                        setError("Phantom wallet not found. Please install it from https://phantom.app/");
+                        return;
+                    }
+
+                    const response = await provider.connect();
+                    setWallet(response.publicKey);
+                    setSuccess("Wallet connected successfully!");
+                    console.log("Wallet connected:", response.publicKey.toString());
+                    
+                } catch (error) {
+                    console.error("Connection error:", error);
+                    if (error.code === 4001) {
+                        setError("Connection rejected by user");
+                    } else {
+                        setError(`Failed to connect: ${error.message}`);
+                    }
+                }
+            };
+
+            const disconnectWallet = async () => {
+                try {
+                    const provider = window.phantom?.solana;
+                    if (provider) {
+                        await provider.disconnect();
+                    }
+                    setWallet(null);
+                    setIsAdmin(false);
+                    setProgram(null);
+                    setRegistryData(null);
+                    setBatches([]);
+                    setSuccess("Wallet disconnected");
+                } catch (error) {
+                    setError(`Failed to disconnect: ${error.message}`);
+                }
+            };
+
+            const requestAirdrop = async () => {
+                if (!wallet || !connection) return;
+                setLoading(true);
+                try {
+                    const signature = await connection.requestAirdrop(wallet, solanaWeb3.LAMPORTS_PER_SOL);
+                    await connection.confirmTransaction(signature);
+                    setSuccess("Airdrop successful! You received 1 SOL");
+                    await checkBalance();
+                } catch (error) {
+                    console.error("Airdrop error:", error);
+                    setError("Airdrop failed. You may have reached the daily limit.");
+                } finally {
+                    setLoading(false);
+                }
+            };
+
+            // Smart contract functions
+            const initializeRegistry = async () => {
+                if (!program || !wallet) {
+                    setError("Program or wallet not available");
+                    return;
+                }
+                
+                setLoading(true);
+                try {
+                    console.log("Initializing registry on blockchain...");
+                    
+                    const [registryPDA] = solanaWeb3.PublicKey.findProgramAddressSync(
+                        [Buffer.from("registry")],
+                        program.programId
+                    );
+
+                    console.log("Registry PDA:", registryPDA.toString());
+                    console.log("Initializing registry with authority:", wallet.toString());
+                    
+                    const tx = await program.methods
+                        .initialize()
+                        .accounts({
+                            registry: registryPDA,
+                            authority: wallet,
+                            systemProgram: solanaWeb3.SystemProgram.programId,
+                        })
+                        .rpc();
+
+                    setTxSignature(tx);
+                    setSuccess(`Registry initialized! Transaction: ${tx}`);
+                    setIsAdmin(true);
+                    
+                    // Refresh registry status
+                    await checkRegistryStatus(program);
+                } catch (error) {
+                    console.error("Initialize error:", error);
+                    if (error.toString().includes("already in use")) {
+                        setError("Registry already initialized");
+                        await checkRegistryStatus(program);
+                    } else {
+                        setError(`Failed to initialize: ${error.message || error.toString()}`);
+                    }
+                } finally {
+                    setLoading(false);
+                }
+            };
+
+            const createBatch = async () => {
+                console.log("=== Create Batch Debug Info ===");
+                console.log("program:", program);
+                console.log("wallet:", wallet);
+                console.log("registryData:", registryData);
+                console.log("systemStatus:", systemStatus);
+                console.log("window.anchor:", window.anchor);
+                console.log("anchorLoaded:", window.anchorLoaded);
+                
+                if (!program) {
+                    setError("Program not available. Check if Anchor library loaded and smart contract initialized.");
+                    console.error("Program is null/undefined");
+                    return;
+                }
+                
+                if (!wallet) {
+                    setError("Wallet not connected. Please connect your Phantom wallet first.");
+                    console.error("Wallet is null/undefined");
+                    return;
+                }
+                
+                if (!registryData) {
+                    setError("Registry not available. Please initialize the registry first or check if it exists.");
+                    console.error("Registry data is null/undefined");
+                    return;
+                }
+                
+                setLoading(true);
+                try {
+                    console.log("Creating batch on blockchain...");
+                    
+                    // Get the next batch ID
+                    const nextId = registryData.batchCounter.toNumber() + 1;
+                    console.log("Next batch ID:", nextId);
+                    
+                    const [registryPDA] = solanaWeb3.PublicKey.findProgramAddressSync(
+                        [Buffer.from("registry")],
+                        program.programId
+                    );
+
+                    const [batchPDA] = solanaWeb3.PublicKey.findProgramAddressSync(
+                        [Buffer.from("batch"), new window.anchor.BN(nextId).toArrayLike(Buffer, "le", 8)],
+                        program.programId
+                    );
+
+                    console.log("Creating batch with ID:", nextId);
+                    console.log("Registry PDA:", registryPDA.toString());
+                    console.log("Batch PDA:", batchPDA.toString());
+                    console.log("Program ID:", program.programId.toString());
+                    
+                    const tx = await program.methods
+                        .mintEmptyBatch(new window.anchor.BN(nextId))
+                        .accounts({
+                            registry: registryPDA,
+                            batch: batchPDA,
+                            user: wallet,
+                            systemProgram: solanaWeb3.SystemProgram.programId,
+                        })
+                        .rpc();
+
+                    setTxSignature(tx);
+                    setSuccess(`Batch #${nextId} created successfully! Transaction: ${tx}`);
+                    
+                    // Refresh data
+                    await checkRegistryStatus(program);
+                    await fetchBatches(program);
+                    await checkBalance();
+                } catch (error) {
+                    console.error("Create batch error:", error);
+                    setError(`Failed to create batch: ${error.message || error.toString()}`);
+                } finally {
+                    setLoading(false);
+                }
+            };
+
+            const updateBatch = async (batchId, serialNumber, quantity, uri) => {
+                if (!program || !wallet) {
+                    setError("Program or wallet not available");
+                    return;
+                }
+                
+                setLoading(true);
+                try {
+                    console.log("Updating batch on blockchain:", batchId, serialNumber, quantity, uri);
+                    
+                    const [registryPDA] = solanaWeb3.PublicKey.findProgramAddressSync(
+                        [Buffer.from("registry")],
+                        program.programId
+                    );
+
+                    const [batchPDA] = solanaWeb3.PublicKey.findProgramAddressSync(
+                        [Buffer.from("batch"), new window.anchor.BN(batchId).toArrayLike(Buffer, "le", 8)],
+                        program.programId
+                    );
+
+                    const tx = await program.methods
+                        .updateBatchWithData(serialNumber, new window.anchor.BN(quantity), uri)
+                        .accounts({
+                            registry: registryPDA,
+                            batch: batchPDA,
+                            verifier: wallet,
+                        })
+                        .rpc();
+
+                    setTxSignature(tx);
+                    setSuccess(`Batch #${batchId} updated successfully! Transaction: ${tx}`);
+                    
+                    await fetchBatches(program);
+                } catch (error) {
+                    console.error("Update batch error:", error);
+                    setError(`Failed to update batch: ${error.message || error.toString()}`);
+                } finally {
+                    setLoading(false);
+                }
+            };
+
+            const confirmBatch = async (batchId) => {
+                if (!program || !wallet || !isAdmin) {
+                    setError("Program, wallet, or admin permissions not available");
+                    return;
+                }
+                
+                setLoading(true);
+                try {
+                    console.log("Confirming batch on blockchain:", batchId);
+                    
+                    const [registryPDA] = solanaWeb3.PublicKey.findProgramAddressSync(
+                        [Buffer.from("registry")],
+                        program.programId
+                    );
+
+                    const [batchPDA] = solanaWeb3.PublicKey.findProgramAddressSync(
+                        [Buffer.from("batch"), new window.anchor.BN(batchId).toArrayLike(Buffer, "le", 8)],
+                        program.programId
+                    );
+
+                    const tx = await program.methods
+                        .confirmBatch()
+                        .accounts({
+                            registry: registryPDA,
+                            batch: batchPDA,
+                            verifier: wallet,
+                        })
+                        .rpc();
+
+                    setTxSignature(tx);
+                    setSuccess(`Batch #${batchId} confirmed! Transaction: ${tx}`);
+                    
+                    await fetchBatches(program);
+                } catch (error) {
+                    console.error("Confirm batch error:", error);
+                    setError(`Failed to confirm batch: ${error.message || error.toString()}`);
+                } finally {
+                    setLoading(false);
+                }
+            };
+
+            const rejectBatch = async (batchId, comment) => {
+                if (!program || !wallet || !isAdmin) {
+                    setError("Program, wallet, or admin permissions not available");
+                    return;
+                }
+                
+                setLoading(true);
+                try {
+                    console.log("Rejecting batch on blockchain:", batchId, "with comment:", comment);
+                    
+                    const [registryPDA] = solanaWeb3.PublicKey.findProgramAddressSync(
+                        [Buffer.from("registry")],
+                        program.programId
+                    );
+
+                    const [batchPDA] = solanaWeb3.PublicKey.findProgramAddressSync(
+                        [Buffer.from("batch"), new window.anchor.BN(batchId).toArrayLike(Buffer, "le", 8)],
+                        program.programId
+                    );
+
+                    const tx = await program.methods
+                        .rejectBatch(comment)
+                        .accounts({
+                            registry: registryPDA,
+                            batch: batchPDA,
+                            verifier: wallet,
+                        })
+                        .rpc();
+
+                    setTxSignature(tx);
+                    setSuccess(`Batch #${batchId} rejected! Transaction: ${tx}`);
+                    
+                    await fetchBatches(program);
+                } catch (error) {
+                    console.error("Reject batch error:", error);
+                    setError(`Failed to reject batch: ${error.message || error.toString()}`);
+                } finally {
+                    setLoading(false);
+                }
+            };
+
+            const fetchBatches = async (program) => {
+                try {
+                    if (!registryData) {
+                        console.log("No registry data available");
+                        return;
+                    }
+                    
+                    const batchList = [];
+                    const counter = registryData.batchCounter.toNumber();
+                    console.log(`Fetching ${counter} batches from blockchain...`);
+                    
+                    for (let i = 1; i <= counter; i++) {
+                        try {
+                            const [batchPDA] = solanaWeb3.PublicKey.findProgramAddressSync(
+                                [Buffer.from("batch"), new window.anchor.BN(i).toArrayLike(Buffer, "le", 8)],
+                                program.programId
+                            );
+                            const batch = await program.account.batch.fetch(batchPDA);
+                            batchList.push({ ...batch, pda: batchPDA });
+                            console.log(`Fetched batch ${i}:`, batch);
+                        } catch (e) {
+                            console.log(`Batch ${i} not found:`, e.message);
+                        }
+                    }
+                    setBatches(batchList);
+                } catch (error) {
+                    console.error("Failed to fetch batches:", error);
+                }
+            };
+
+            if (!librariesLoaded) {
+                return (
+                    <div className="container">
+                        <div className="wallet-status">
+                            <h1>🌿 Carbon Credit Exchange</h1>
+                            <p>Loading Solana libraries...</p>
+                            <div className="loading"></div>
+                        </div>
+                    </div>
+                );
+            }
+
+            if (!wallet) {
+                return (
+                    <div className="container">
+                        <div className="wallet-status">
+                            <h1>🌿 Carbon Credit Exchange</h1>
+                            <p>Connect your wallet to access the platform</p>
+                            
+                            <div className="warning">
+                                <strong>⚠️ Important:</strong> Make sure you're connected to Solana Devnet
+                            </div>
+                            
+                            <button className="btn" onClick={connectWallet}>
+                                Connect Phantom Wallet
+                            </button>
+                            
+                            {error && <div className="error">{error}</div>}
+                            {success && <div className="success">{success}</div>}
+                        </div>
+                    </div>
+                );
+            }
+
+            return (
+                <div className="container">
+                    <div className="header">
+                        <h1>🌿 Carbon Credit Exchange</h1>
+                        <div className="wallet-info">
+                            <span style={{background: 'rgba(255,255,255,0.2)', padding: '8px 16px', borderRadius: '20px'}}>
+                                {wallet.toString().slice(0, 6)}...{wallet.toString().slice(-4)}
+                            </span>
+                            <span className="network-badge">DEVNET</span>
+                            {isAdmin && <span className="admin-badge">ADMIN</span>}
+                            <span style={{background: 'rgba(255,255,255,0.2)', padding: '8px 16px', borderRadius: '20px'}}>
+                                {balance.toFixed(4)} SOL
+                            </span>
+                            {balance < 0.1 && (
+                                <button className="btn btn-secondary" onClick={requestAirdrop} disabled={loading}>
+                                    Airdrop
+                                </button>
+                            )}
+                            <button className="btn btn-secondary" onClick={disconnectWallet}>
+                                Disconnect
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* System Status */}
+                    <div className="card">
+                        <h3 style={{textAlign: 'center', marginBottom: '15px'}}>System Status</h3>
+                        <div className="system-status">
+                            <div className="status-item">
+                                <div className={`status-indicator ${systemStatus.buffer ? 'success' : 'error'}`}></div>
+                                <span>Buffer: {systemStatus.buffer ? '✓' : '✗'}</span>
+                            </div>
+                            <div className="status-item">
+                                <div className={`status-indicator ${systemStatus.solana ? 'success' : 'error'}`}></div>
+                                <span>Solana: {systemStatus.solana ? '✓' : '✗'}</span>
+                            </div>
+                            <div className="status-item">
+                                <div className={`status-indicator ${systemStatus.anchor ? 'success' : 'warning'}`}></div>
+                                <span>Anchor: {systemStatus.anchor ? '✓' : '⚠'}</span>
+                            </div>
+                            <div className="status-item">
+                                <div className={`status-indicator ${systemStatus.contracts ? 'success' : 'warning'}`}></div>
+                                <span>Contracts: {systemStatus.contracts ? '✓' : 'Demo'}</span>
+                            </div>
+                        </div>
+                        
+                        {/* Debug button */}
+                        <div style={{textAlign: 'center', marginTop: '15px'}}>
+                            <button 
+                                className="btn btn-secondary" 
+                                onClick={() => {
+                                    console.log("=== Debug State ===");
+                                    console.log("librariesLoaded:", librariesLoaded);
+                                    console.log("wallet:", wallet);
+                                    console.log("connection:", connection);
+                                    console.log("program:", program);
+                                    console.log("registryData:", registryData);
+                                    console.log("registryInitialized:", registryInitialized);
+                                    console.log("isAdmin:", isAdmin);
+                                    console.log("systemStatus:", systemStatus);
+                                    console.log("window.anchor:", window.anchor);
+                                    console.log("window.anchorLoaded:", window.anchorLoaded);
+                                    console.log("batches:", batches);
+                                    
+                                    // Also show in alert for easier viewing
+                                    alert(`Debug Info (check console for details):
+Libraries Loaded: ${librariesLoaded}
+Wallet: ${wallet ? 'Connected' : 'Not connected'}
+Program: ${program ? 'Available' : 'Not available'}
+Registry: ${registryData ? 'Available' : 'Not available'}
+Registry Initialized: ${registryInitialized}
+Admin: ${isAdmin}
+Anchor: ${window.anchor ? 'Loaded' : 'Not loaded'}
+Buffer: ${systemStatus.buffer ? 'OK' : 'Failed'}
+Solana: ${systemStatus.solana ? 'OK' : 'Failed'}
+Contracts: ${systemStatus.contracts ? 'OK' : 'Demo mode'}`);
+                                }}
+                                style={{fontSize: '12px', padding: '4px 8px'}}
+                            >
+                                🔍 Debug State
+                            </button>
+                        </div>
+                    </div>
+
+                    {error && <div className="error">{error}</div>}
+                    {success && (
+                        <div className="success">
+                            {success}
+                            {txSignature && (
+                                <div style={{marginTop: '8px'}}>
+                                    <a 
+                                        href={`https://explorer.solana.com/tx/${txSignature}?cluster=devnet`}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="tx-link"
+                                    >
+                                        View transaction on Solana Explorer →
+                                    </a>
+                                </div>
+                            )}
+                        </div>
+                    )}
+
+                    <div className="grid">
+                        {!registryInitialized && (
+                            <div className="card">
+                                <h3>� Initialize Registry</h3>
+                                <p>First time setup - become the admin of the carbon credit registry</p>
+                                <button 
+                                    className="btn btn-success" 
+                                    onClick={initializeRegistry} 
+                                    disabled={loading || !systemStatus.contracts}
+                                >
+                                    {loading ? <span>Initializing...<span className="loading"></span></span> : 'Initialize Registry & Become Admin'}
+                                </button>
+                                {!systemStatus.contracts && (
+                                    <p style={{fontSize: '12px', color: '#6b7280', marginTop: '8px'}}>
+                                        ⚠️ Smart contract features required
+                                    </p>
+                                )}
+                            </div>
+                        )}
+
+                        <div className="card">
+                            <h3>�📊 Registry Info</h3>
+                            <p><strong>Status:</strong> {registryInitialized ? 'Active' : 'Not Initialized'}</p>
+                            <p><strong>Authority:</strong> {registryData?.authority?.toString().slice(0, 8) || 'N/A'}...</p>
+                            <p><strong>Total Batches:</strong> {batches.length}</p>
+                            <p><strong>Your Role:</strong> {isAdmin ? 'Admin' : 'User'}</p>
+                        </div>
+
+                        <div className="card">
+                            <h3>➕ Create New Batch</h3>
+                            <p>Mint a new carbon credit batch for verification</p>
+                            <button 
+                                className="btn" 
+                                onClick={createBatch} 
+                                disabled={loading || !registryInitialized || !systemStatus.contracts}
+                            >
+                                {loading ? <span>Creating...<span className="loading"></span></span> : 'Create Batch'}
+                            </button>
+                            {(!registryInitialized || !systemStatus.contracts) && (
+                                <p style={{fontSize: '12px', color: '#6b7280', marginTop: '8px'}}>
+                                    {!systemStatus.contracts ? '⚠️ Smart contract features required' : '⚠️ Initialize registry first'}
+                                </p>
+                            )}
+                        </div>
+                    </div>
+
+                    {batches.length > 0 && (
+                        <div className="card">
+                            <h3>📦 Carbon Credit Batches</h3>
+                            {batches.map(batch => (
+                                <BatchItem 
+                                    key={batch.tokenId.toString()} 
+                                    batch={batch} 
+                                    isAdmin={isAdmin}
+                                    onUpdate={updateBatch}
+                                    onConfirm={confirmBatch}
+                                    onReject={rejectBatch}
+                                    loading={loading}
+                                />
+                            ))}
+                        </div>
+                    )}
+
+                    {!systemStatus.contracts && (
+                        <div className="info" style={{marginTop: '20px'}}>
+                            <strong>ℹ️ Demo Mode Active</strong>
+                            <p>Smart contract features are unavailable. The Anchor library failed to load properly. You can still test the UI, but transactions won't be sent to the blockchain.</p>
+                            <div style={{marginTop: '12px'}}>
+                                <button 
+                                    className="btn btn-secondary" 
+                                    onClick={() => window.location.reload()}
+                                    style={{marginRight: '10px'}}
+                                >
+                                    🔄 Refresh to Retry Anchor Loading
+                                </button>
+                                <button 
+                                    className="btn btn-secondary" 
+                                    onClick={() => setError("")}
+                                >
+                                    Continue in Demo Mode
+                                </button>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        function BatchItem({ batch, isAdmin, onUpdate, onConfirm, onReject, loading }) {
+            const [showUpdateForm, setShowUpdateForm] = useState(false);
+            const [showRejectForm, setShowRejectForm] = useState(false);
+            const [updateData, setUpdateData] = useState({
+                serialNumber: batch.serialNumber || "",
+                quantity: batch.quantity?.toString() || "0",
+                uri: batch.uri || ""
+            });
+            const [rejectComment, setRejectComment] = useState("");
+
+            const handleUpdate = (e) => {
+                e.preventDefault();
+                console.log("Submitting update for batch", batch.tokenId.toNumber());
+                onUpdate(
+                    batch.tokenId.toNumber(),
+                    updateData.serialNumber,
+                    parseInt(updateData.quantity) || 0,
+                    updateData.uri
+                );
+                setShowUpdateForm(false);
+            };
+
+            const handleConfirm = () => {
+                console.log("Confirming batch", batch.tokenId.toNumber());
+                onConfirm(batch.tokenId.toNumber());
+            };
+
+            const handleReject = (e) => {
+                e.preventDefault();
+                console.log("Submitting rejection for batch", batch.tokenId.toNumber());
+                onReject(batch.tokenId.toNumber(), rejectComment);
+                setShowRejectForm(false);
+                setRejectComment("");
+            };
+
+            const getStatusClass = (status) => {
+                const statusName = Object.keys(status)[0].toLowerCase();
+                const statusMap = {
+                    'pending': 'status-pending',
+                    'confirmed': 'status-confirmed',
+                    'rejected': 'status-rejected',
+                    'fractionalized': 'status-fractionalized'
+                };
+                return `status ${statusMap[statusName] || 'status-pending'}`;
+            };
+
+            const getStatusName = (status) => {
+                return Object.keys(status)[0];
+            };
+
+            const batchStatus = getStatusName(batch.status);
+            const isPending = batchStatus.toLowerCase() === 'pending';
+
+            return (
+                <div className="batch-item">
+                    <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center'}}>
+                        <h4>Batch #{batch.tokenId.toString()}</h4>
+                        <span className={getStatusClass(batch.status)}>{batchStatus}</span>
+                    </div>
+                    <p style={{fontSize: '14px', color: '#6b7280', marginTop: '8px'}}>
+                        Owner: {batch.owner.toString().slice(0, 6)}...{batch.owner.toString().slice(-4)}
+                    </p>
+                    
+                    <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px', margin: '12px 0'}}>
+                        <div>
+                            <strong>Quantity:</strong> {batch.quantity?.toString() || "0"}
+                        </div>
+                        <div>
+                            <strong>Serial:</strong> {batch.serialNumber || "Not set"}
+                        </div>
+                        <div>
+                            <strong>Vintage ID:</strong> {batch.projectVintageId?.toString() || "0"}
+                        </div>
+                    </div>
+
+                    {batch.uri && (
+                        <div style={{marginBottom: '12px'}}>
+                            <strong>URI:</strong> <a href={batch.uri} target="_blank" rel="noopener">{batch.uri}</a>
+                        </div>
+                    )}
+                    
+                    <div style={{marginTop: '12px'}}>
+                        <button 
+                            className="btn btn-secondary" 
+                            style={{marginRight: '8px'}}
+                            onClick={() => {
+                                console.log("Update Data clicked for batch", batch.tokenId.toString());
+                                setShowUpdateForm(!showUpdateForm);
+                            }}
+                            disabled={loading}
+                        >
+                            Update Data
+                        </button>
+                        {isAdmin && isPending && (
+                            <>
+                                <button 
+                                    className="btn btn-success" 
+                                    style={{marginRight: '8px'}}
+                                    onClick={handleConfirm}
+                                    disabled={loading}
+                                >
+                                    {loading ? <span>Confirming...<span className="loading"></span></span> : 'Confirm'}
+                                </button>
+                                <button 
+                                    className="btn btn-danger"
+                                    onClick={() => {
+                                        console.log("Reject clicked for batch", batch.tokenId.toString());
+                                        setShowRejectForm(!showRejectForm);
+                                    }}
+                                    disabled={loading}
+                                >
+                                    Reject
+                                </button>
+                            </>
+                        )}
+                    </div>
+
+                    {showUpdateForm && (
+                        <form onSubmit={handleUpdate} style={{marginTop: '16px', padding: '16px', border: '2px solid #e5e7eb', borderRadius: '12px', background: 'rgba(255,255,255,0.5)'}}>
+                            <h5>📝 Update Batch Data</h5>
+                            <div className="form-group">
+                                <label>Serial Number:</label>
+                                <input 
+                                    type="text" 
+                                    value={updateData.serialNumber}
+                                    onChange={(e) => {
+                                        console.log("Serial number changed:", e.target.value);
+                                        setUpdateData({...updateData, serialNumber: e.target.value});
+                                    }}
+                                    placeholder="Enter serial number"
+                                    required
+                                />
+                            </div>
+                            <div className="form-group">
+                                <label>Quantity (tons CO2):</label>
+                                <input 
+                                    type="number" 
+                                    value={updateData.quantity}
+                                    onChange={(e) => {
+                                        console.log("Quantity changed:", e.target.value);
+                                        setUpdateData({...updateData, quantity: e.target.value});
+                                    }}
+                                    min="1"
+                                    placeholder="Enter quantity"
+                                    required
+                                />
+                            </div>
+                            <div className="form-group">
+                                <label>Metadata URI:</label>
+                                <input 
+                                    type="url" 
+                                    value={updateData.uri}
+                                    onChange={(e) => {
+                                        console.log("URI changed:", e.target.value);
+                                        setUpdateData({...updateData, uri: e.target.value});
+                                    }}
+                                    placeholder="https://example.com/metadata.json"
+                                />
+                            </div>
+                            <div style={{display: 'flex', gap: '8px', marginTop: '16px'}}>
+                                <button type="submit" className="btn" disabled={loading}>
+                                    {loading ? <span>Updating...<span className="loading"></span></span> : 'Update Batch'}
+                                </button>
+                                <button 
+                                    type="button" 
+                                    className="btn btn-secondary" 
+                                    onClick={() => {
+                                        console.log("Cancel update clicked");
+                                        setShowUpdateForm(false);
+                                    }}
+                                >
+                                    Cancel
+                                </button>
+                            </div>
+                        </form>
+                    )}
+
+                    {showRejectForm && (
+                        <form onSubmit={handleReject} style={{marginTop: '16px', padding: '16px', border: '2px solid #fee2e2', borderRadius: '12px', background: 'rgba(254, 226, 226, 0.5)'}}>
+                            <h5>❌ Reject Batch</h5>
+                            <div className="form-group">
+                                <label>Rejection Reason:</label>
+                                <textarea 
+                                    value={rejectComment}
+                                    onChange={(e) => {
+                                        console.log("Rejection comment changed:", e.target.value);
+                                        setRejectComment(e.target.value);
+                                    }}
+                                    rows="3"
+                                    placeholder="Explain why this batch is being rejected..."
+                                    required
+                                />
+                            </div>
+                            <div style={{display: 'flex', gap: '8px', marginTop: '16px'}}>
+                                <button type="submit" className="btn btn-danger" disabled={loading}>
+                                    {loading ? <span>Rejecting...<span className="loading"></span></span> : 'Reject Batch'}
+                                </button>
+                                <button 
+                                    type="button" 
+                                    className="btn btn-secondary" 
+                                    onClick={() => {
+                                        console.log("Cancel reject clicked");
+                                        setShowRejectForm(false);
+                                    }}
+                                >
+                                    Cancel
+                                </button>
+                            </div>
+                        </form>
+                    )}
+                </div>
+            );
+        }
+
+        ReactDOM.render(<App />, document.getElementById('root'));
+    </script>
+</body>
+</html>

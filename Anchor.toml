@@ -5,8 +5,8 @@ package_manager = "yarn"
 resolution = true
 skip-lint = false
 
-[programs.localnet]
-anchor = "D5DyMijxAPF5AgG4za5YU8hCN8MDdtfAeiCX5SgSMGWZ"
+[programs.devnet]
+anchor = "EtV14c4BbNT9Za2LYyzX6kcGFFYcfXtpUF83UZrEDpq1"
 
 [registry]
 url = "https://api.apr.dev"

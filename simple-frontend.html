@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Carbon Credit Tokenizer</title>
+    <script src="https://unpkg.com/@solana/web3.js@1.78.8/lib/index.iife.min.js"></script>
+    <script src="https://unpkg.com/@coral-xyz/anchor@0.28.0/dist/browser/index.js"></script>
+    <script src="https://unpkg.com/@solana/spl-token@0.3.8/lib/index.iife.min.js"></script>
+    <script src="https://unpkg.com/bn.js@5.2.1/lib/bn.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            opacity: 0.9;
+            font-size: 1.1rem;
+        }
+
+        .wallet-section {
+            background: #fff;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+            text-align: center;
+        }
+
+        .connect-btn, .btn {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .connect-btn:hover, .btn:hover {
+            background: #5a67d8;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .connect-btn:disabled, .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .wallet-info {
+            margin-top: 15px;
+            padding: 15px;
+            background: #f7fafc;
+            border-radius: 8px;
+        }
+
+        .operations {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 20px;
+        }
+
+        .operation-card {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+        }
+
+        .operation-card h3 {
+            color: #2d3748;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #e2e8f0;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            color: #4a5568;
+            font-weight: 500;
+        }
+
+        .form-group input, .form-group textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #cbd5e0;
+            border-radius: 6px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+        }
+
+        .form-group input:focus, .form-group textarea:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .btn-secondary {
+            background: #48bb78;
+        }
+
+        .btn-secondary:hover {
+            background: #38a169;
+        }
+
+        .btn-danger {
+            background: #f56565;
+        }
+
+        .btn-danger:hover {
+            background: #e53e3e;
+        }
+
+        .status {
+            padding: 10px;
+            border-radius: 6px;
+            margin-top: 10px;
+            font-size: 14px;
+        }
+
+        .status.success {
+            background: #c6f6d5;
+            color: #22543d;
+            border: 1px solid #9ae6b4;
+        }
+
+        .status.error {
+            background: #fed7d7;
+            color: #742a2a;
+            border: 1px solid #fc8181;
+        }
+
+        .status.info {
+            background: #bee3f8;
+            color: #2c5282;
+            border: 1px solid #90cdf4;
+        }
+
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255,255,255,.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 1s ease-in-out infinite;
+            margin-left: 10px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 600;
+            margin-left: 10px;
+        }
+
+        .badge.admin {
+            background: #fbb6ce;
+            color: #702459;
+        }
+
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🌱 Carbon Credit Tokenizer</h1>
+            <p>Tokenize and manage carbon credits on Solana blockchain</p>
+        </div>
+
+        <div class="wallet-section">
+            <h2>Wallet Connection</h2>
+            <div id="anchorStatus" class="status info">Loading dependencies...</div>
+            <button id="connectBtn" class="connect-btn" disabled>Connect Phantom Wallet</button>
+            <div id="walletInfo" class="wallet-info hidden">
+                <p>Address: <span id="walletAddress"></span> <span id="authorityBadge" class="badge admin hidden">Registry Admin</span></p>
+            </div>
+        </div>
+
+        <div class="operations">
+            <!-- Initialize Registry -->
+            <div class="operation-card">
+                <h3>Initialize Registry</h3>
+                <p style="color: #718096; margin-bottom: 15px;">Set up the carbon credit registry (Admin only)</p>
+                <button id="initializeBtn" class="btn">Initialize Registry</button>
+                <div id="initializeStatus" class="status hidden"></div>
+            </div>
+
+            <!-- Mint Empty Batch -->
+            <div class="operation-card">
+                <h3>Mint Empty Batch</h3>
+                <div class="form-group">
+                    <label>Batch ID</label>
+                    <input type="number" id="mintBatchId" placeholder="Enter unique batch ID">
+                </div>
+                <button id="mintBatchBtn" class="btn">Mint Empty Batch</button>
+                <div id="mintBatchStatus" class="status hidden"></div>
+            </div>
+
+            <!-- Update Batch Data -->
+            <div class="operation-card">
+                <h3>Update Batch Data</h3>
+                <div class="form-group">
+                    <label>Batch ID</label>
+                    <input type="number" id="updateBatchId" placeholder="Enter batch ID">
+                </div>
+                <div class="form-group">
+                    <label>Serial Number</label>
+                    <input type="text" id="updateSerialNumber" placeholder="e.g., VCS-001-2024">
+                </div>
+                <div class="form-group">
+                    <label>Quantity (tons CO2)</label>
+                    <input type="number" id="updateQuantity" placeholder="e.g., 1000">
+                </div>
+                <div class="form-group">
+                    <label>Metadata URI</label>
+                    <input type="text" id="updateUri" placeholder="https://metadata.example.com/batch.json">
+                </div>
+                <button id="updateBatchBtn" class="btn">Update Batch</button>
+                <div id="updateBatchStatus" class="status hidden"></div>
+            </div>
+
+            <!-- Link with Vintage -->
+            <div class="operation-card">
+                <h3>Link with Project Vintage</h3>
+                <div class="form-group">
+                    <label>Batch ID</label>
+                    <input type="number" id="linkBatchId" placeholder="Enter batch ID">
+                </div>
+                <div class="form-group">
+                    <label>Project Vintage ID</label>
+                    <input type="number" id="linkVintageId" placeholder="e.g., 2024001">
+                </div>
+                <button id="linkVintageBtn" class="btn">Link Vintage</button>
+                <div id="linkVintageStatus" class="status hidden"></div>
+            </div>
+
+            <!-- Confirm Batch -->
+            <div class="operation-card">
+                <h3>Confirm Batch</h3>
+                <p style="color: #718096; margin-bottom: 15px;">Approve batch for tokenization (Admin only)</p>
+                <div class="form-group">
+                    <label>Batch ID</label>
+                    <input type="number" id="confirmBatchId" placeholder="Enter batch ID">
+                </div>
+                <button id="confirmBatchBtn" class="btn btn-secondary">Confirm Batch</button>
+                <div id="confirmBatchStatus" class="status hidden"></div>
+            </div>
+
+            <!-- Reject Batch -->
+            <div class="operation-card">
+                <h3>Reject Batch</h3>
+                <p style="color: #718096; margin-bottom: 15px;">Reject batch with reason (Admin only)</p>
+                <div class="form-group">
+                    <label>Batch ID</label>
+                    <input type="number" id="rejectBatchId" placeholder="Enter batch ID">
+                </div>
+                <div class="form-group">
+                    <label>Rejection Reason</label>
+                    <textarea id="rejectComment" rows="3" placeholder="Enter reason for rejection"></textarea>
+                </div>
+                <button id="rejectBatchBtn" class="btn btn-danger">Reject Batch</button>
+                <div id="rejectBatchStatus" class="status hidden"></div>
+            </div>
+
+            <!-- Fractionalize Batch -->
+            <div class="operation-card">
+                <h3>Fractionalize Batch</h3>
+                <p style="color: #718096; margin-bottom: 15px;">Convert confirmed batch to SPL tokens</p>
+                <div class="form-group">
+                    <label>Batch ID</label>
+                    <input type="number" id="fractionalizeBatchId" placeholder="Enter batch ID">
+                </div>
+                <div class="form-group">
+                    <label>Token Mint Address</label>
+                    <input type="text" id="tokenMintAddress" placeholder="SPL Token Mint Address">
+                </div>
+                <div class="form-group">
+                    <label>Token Account Address</label>
+                    <input type="text" id="tokenAccountAddress" placeholder="Destination Token Account">
+                </div>
+                <button id="fractionalizeBatchBtn" class="btn btn-secondary">Fractionalize to Tokens</button>
+                <div id="fractionalizeBatchStatus" class="status hidden"></div>
+            </div>
+
+            <!-- Batch Info Query -->
+            <div class="operation-card">
+                <h3>Query Batch Info</h3>
+                <div class="form-group">
+                    <label>Batch ID</label>
+                    <input type="number" id="queryBatchId" placeholder="Enter batch ID to query">
+                </div>
+                <button id="queryBatchBtn" class="btn">Get Batch Info</button>
+                <div id="queryBatchStatus" class="status hidden"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Program ID will be initialized after dependencies load
+        let PROGRAM_ID;
+        
+        // IDL (Interface Definition Language) for the program
+        const IDL = {
+            version: "0.1.0",
+            name: "carbon_credit_tokenizer",
+            instructions: [
+                {
+                    name: "initialize",
+                    accounts: [
+                        { name: "registry", isMut: true, isSigner: false },
+                        { name: "authority", isMut: true, isSigner: true },
+                        { name: "systemProgram", isMut: false, isSigner: false }
+                    ],
+                    args: []
+                },
+                {
+                    name: "mintEmptyBatch",
+                    accounts: [
+                        { name: "registry", isMut: true, isSigner: false },
+                        { name: "batch", isMut: true, isSigner: false },
+                        { name: "user", isMut: true, isSigner: true },
+                        { name: "systemProgram", isMut: false, isSigner: false }
+                    ],
+                    args: [
+                        { name: "nextId", type: "u64" }
+                    ]
+                },
+                {
+                    name: "updateBatchWithData",
+                    accounts: [
+                        { name: "registry", isMut: false, isSigner: false },
+                        { name: "batch", isMut: true, isSigner: false },
+                        { name: "verifier", isMut: false, isSigner: true }
+                    ],
+                    args: [
+                        { name: "serialNumber", type: "string" },
+                        { name: "quantity", type: "u64" },
+                        { name: "uri", type: "string" }
+                    ]
+                },
+                {
+                    name: "linkWithVintage",
+                    accounts: [
+                        { name: "registry", isMut: false, isSigner: false },
+                        { name: "batch", isMut: true, isSigner: false },
+                        { name: "verifier", isMut: false, isSigner: true }
+                    ],
+                    args: [
+                        { name: "projectVintageId", type: "u64" }
+                    ]
+                },
+                {
+                    name: "confirmBatch",
+                    accounts: [
+                        { name: "registry", isMut: false, isSigner: false },
+                        { name: "batch", isMut: true, isSigner: false },
+                        { name: "verifier", isMut: false, isSigner: true }
+                    ],
+                    args: []
+                },
+                {
+                    name: "rejectBatch",
+                    accounts: [
+                        { name: "registry", isMut: false, isSigner: false },
+                        { name: "batch", isMut: true, isSigner: false },
+                        { name: "verifier", isMut: false, isSigner: true }
+                    ],
+                    args: [
+                        { name: "comment", type: "string" }
+                    ]
+                },
+                {
+                    name: "fractionalizeBatch",
+                    accounts: [
+                        { name: "registry", isMut: false, isSigner: false },
+                        { name: "batch", isMut: true, isSigner: false },
+                        { name: "tokenMint", isMut: true, isSigner: false },
+                        { name: "tokenAccount", isMut: true, isSigner: false },
+                        { name: "owner", isMut: false, isSigner: true },
+                        { name: "tokenProgram", isMut: false, isSigner: false }
+                    ],
+                    args: []
+                }
+            ],
+            accounts: [
+                {
+                    name: "Registry",
+                    type: {
+                        kind: "struct",
+                        fields: [
+                            { name: "authority", type: "publicKey" },
+                            { name: "batchCounter", type: "u64" },
+                            { name: "bump", type: "u8" }
+                        ]
+                    }
+                },
+                {
+                    name: "Batch",
+                    type: {
+                        kind: "struct",
+                        fields: [
+                            { name: "tokenId", type: "u64" },
+                            { name: "owner", type: "publicKey" },
+                            { name: "status", type: { kind: "enum", variants: [
+                                { name: "Pending" },
+                                { name: "Confirmed" },
+                                { name: "Rejected" },
+                                { name: "Fractionalized" }
+                            ]}},
+                            { name: "quantity", type: "u64" },
+                            { name: "serialNumber", type: "string" },
+                            { name: "projectVintageId", type: "u64" },
+                            { name: "uri", type: "string" },
+                            { name: "bump", type: "u8" }
+                        ]
+                    }
+                }
+            ]
+        };
+
+        let provider = null;
+        let program = null;
+        let walletPublicKey = null;
+
+        // Utility function to find PDA
+        async function findPDA(seeds) {
+            return await solanaWeb3.PublicKey.findProgramAddress(seeds, PROGRAM_ID);
+        }
+
+        // Show status message
+        function showStatus(elementId, message, type = 'info') {
+            const statusEl = document.getElementById(elementId);
+            statusEl.textContent = message;
+            statusEl.className = `status ${type}`;
+            statusEl.classList.remove('hidden');
+            
+            if (type === 'success' || type === 'error') {
+                setTimeout(() => {
+                    statusEl.classList.add('hidden');
+                }, 5000);
+            }
+        }
+
+// Check for dependencies and enable wallet connection
+async function checkDependencies() {
+  const statusEl = document.getElementById('anchorStatus');
+  const connectBtn = document.getElementById('connectBtn');
+  
+  console.log('Starting dependency check...');
+  
+  // Wait a bit for scripts to initialize
+  await new Promise(r => setTimeout(r, 1000));
+  
+  // Give scripts time to load
+  let attempts = 0;
+  const maxAttempts = 30; // 3 seconds total
+  
+  while (attempts < maxAttempts) {
+    console.log(`Attempt ${attempts + 1}:`);
+    console.log('- window.solanaWeb3:', typeof window.solanaWeb3, !!window.solanaWeb3);
+    console.log('- window.anchor:', typeof window.anchor, !!window.anchor);
+    console.log('- window.BN:', typeof window.BN, !!window.BN);
+    console.log('- window.splToken:', typeof window.splToken, !!window.splToken);
+    
+    // Check if essential dependencies are loaded
+    if (window.solanaWeb3 && window.BN) {
+      // Initialize PROGRAM_ID once solanaWeb3 is available
+      if (!PROGRAM_ID) {
+        try {
+          PROGRAM_ID = new solanaWeb3.PublicKey('45bjXiYn5Y5LF67KN5NzM23Aw6UPNfvV1cu6fEMY4bd1');
+          console.log('PROGRAM_ID initialized:', PROGRAM_ID.toString());
+        } catch (e) {
+          console.error('Failed to initialize PROGRAM_ID:', e);
+          attempts++;
+          await new Promise(r => setTimeout(r, 100));
+          continue;
+        }
+      }
+      
+      statusEl.textContent = 'Dependencies loaded successfully.';
+      statusEl.className = 'status success';
+      setTimeout(() => statusEl.classList.add('hidden'), 3000);
+      
+      connectBtn.disabled = false;
+      connectBtn.textContent = 'Connect Phantom Wallet';
+      console.log('Dependencies check passed!');
+      return true;
+    }
+    
+    await new Promise(r => setTimeout(r, 100));
+    attempts++;
+  }
+  
+  console.error('Dependencies check failed after', maxAttempts, 'attempts');
+  statusEl.textContent = 'Failed to load dependencies. Please refresh.';
+  statusEl.className = 'status error';
+  connectBtn.textContent = 'Load Failed';
+  return false;
+}
+
+// Single window load event listener
+window.addEventListener('load', async () => {
+    try {
+        console.log('Page loaded, checking dependencies...');
+        const dependenciesLoaded = await checkDependencies();
+        
+        if (dependenciesLoaded && window.solana?.isPhantom) {
+            try {
+                const resp = await window.solana.connect({ onlyIfTrusted: true });
+                if (resp?.publicKey) {
+                    console.log('Auto-connecting wallet...');
+                    await connectWallet();
+                }
+            } catch (e) {
+                console.log('User has not previously connected wallet');
+            }
+        }
+    } catch (e) {
+        console.error('Error during initialization:', e);
+    }
+});
+
+// Simplified connect function inspired by your working example
+document.getElementById('connectBtn').addEventListener('click', () => {
+    connectWallet();
+});
+
+async function connectWallet() {
+  try {
+    if (!window.solanaWeb3) {
+        alert('Solana Web3 is not loaded yet. Please wait or refresh the page.');
+        return;
+    }
+
+    const resp = await window.solana.connect();
+    walletPublicKey = resp.publicKey;
+
+    const connection = new solanaWeb3.Connection('https://api.devnet.solana.com', 'confirmed');
+
+    // Use basic BN for number handling instead of relying on Anchor
+    if (!window.BN) {
+        console.error('BN library not available');
+        alert('Required libraries not loaded. Please refresh the page.');
+        return;
+    }
+
+    // Check for Anchor availability - try multiple approaches
+    let Anchor = window.anchor;
+    if (!Anchor) {
+        // Try to construct minimal Anchor object from available globals
+        if (window.AnchorProvider || window.Provider) {
+            Anchor = {
+                AnchorProvider: window.AnchorProvider || window.Provider,
+                Program: window.Program,
+                BN: window.BN,
+                setProvider: window.setProvider
+            };
+        }
+    }
+
+    if (!Anchor || !Anchor.AnchorProvider) {
+        console.warn('Anchor not available, connecting with limited functionality');
+        // Basic connection without Anchor
+        document.getElementById('walletAddress').textContent =
+          walletPublicKey.toString().slice(0, 4) + '...' + walletPublicKey.toString().slice(-4);
+        document.getElementById('walletInfo').classList.remove('hidden');
+        document.getElementById('connectBtn').textContent = 'Connected (Limited)';
+        document.getElementById('connectBtn').disabled = true;
+        return;
+    }
+
+    const wallet = {
+      publicKey: walletPublicKey,
+      signTransaction: (tx) => window.solana.signTransaction(tx),
+      signAllTransactions: (txs) => window.solana.signAllTransactions(txs),
+    };
+
+    const anchorProvider = new Anchor.AnchorProvider(connection, wallet, {
+      commitment: 'confirmed',
+      preflightCommitment: 'confirmed',
+    });
+
+    if (Anchor.setProvider) {
+        Anchor.setProvider(anchorProvider);
+    }
+    
+    program = new Anchor.Program(IDL, PROGRAM_ID, anchorProvider);
+    provider = anchorProvider;
+
+    console.log('Anchor program initialized:', program.programId.toBase58());
+
+    // UI updates...
+    document.getElementById('walletAddress').textContent =
+      walletPublicKey.toString().slice(0, 4) + '...' + walletPublicKey.toString().slice(-4);
+    document.getElementById('walletInfo').classList.remove('hidden');
+    document.getElementById('connectBtn').textContent = 'Connected';
+    document.getElementById('connectBtn').disabled = true;
+
+    // Optional: check registry authority
+    try {
+      const [registryPDA] = await solanaWeb3.PublicKey.findProgramAddress(
+        [Buffer.from('registry')],
+        PROGRAM_ID
+      );
+      const registryAccount = await program.account.registry.fetch(registryPDA);
+      if (registryAccount.authority.toString() === walletPublicKey.toString()) {
+        document.getElementById('authorityBadge').classList.remove('hidden');
+      }
+    } catch (_) {
+      console.log('Registry not initialized yet');
+    }
+  } catch (err) {
+    console.error('Failed to connect:', err);
+    alert('Failed to connect wallet: ' + err.message);
+  }
+}
+
+// Also add event listener for connection like in the working example
+if (window.solana) {
+    window.solana.on("connect", () => {
+        console.log("Wallet connected event");
+        if(document.getElementById('connectBtn').disabled) {
+            document.getElementById('connectBtn').innerText = "Connected";
+        }
+    });
+}
+
+// Initialize Registry
+document.getElementById('initializeBtn').addEventListener('click', async () => {
+    if (!program) {
+        alert('Please connect wallet first');
+        return;
+            }
+            
+            try {
+                showStatus('initializeStatus', 'Initializing registry...', 'info');
+                
+                const [registryPDA] = await findPDA([Buffer.from('registry')]);
+                
+                const tx = await program.methods
+                    .initialize()
+                    .accounts({
+                        registry: registryPDA,
+                        authority: walletPublicKey,
+                        systemProgram: solanaWeb3.SystemProgram.programId,
+                    })
+                    .rpc();
+                
+                showStatus('initializeStatus', `Registry initialized! TX: ${tx.slice(0, 8)}...`, 'success');
+                document.getElementById('authorityBadge').classList.remove('hidden');
+            } catch (err) {
+                console.error(err);
+                showStatus('initializeStatus', `Error: ${err.message}`, 'error');
+            }
+        });
+
+        // Mint Empty Batch
+        document.getElementById('mintBatchBtn').addEventListener('click', async () => {
+            if (!program) {
+                alert('Please connect wallet first');
+                return;
+            }
+            
+            const batchId = document.getElementById('mintBatchId').value;
+            if (!batchId) {
+                alert('Please enter a batch ID');
+                return;
+            }
+            
+            try {
+                showStatus('mintBatchStatus', 'Minting empty batch...', 'info');
+                
+                const [registryPDA] = await findPDA([Buffer.from('registry')]);
+                const batchIdBN = new window.BN(batchId);
+                const [batchPDA] = await findPDA([
+                    Buffer.from('batch'),
+                    batchIdBN.toArrayLike(Buffer, 'le', 8)
+                ]);
+                
+                const tx = await program.methods
+                    .mintEmptyBatch(batchIdBN)
+                    .accounts({
+                        registry: registryPDA,
+                        batch: batchPDA,
+                        user: walletPublicKey,
+                        systemProgram: solanaWeb3.SystemProgram.programId,
+                    })
+                    .rpc();
+                
+                showStatus('mintBatchStatus', `Batch ${batchId} minted! TX: ${tx.slice(0, 8)}...`, 'success');
+            } catch (err) {
+                console.error(err);
+                showStatus('mintBatchStatus', `Error: ${err.message}`, 'error');
+            }
+        });
+
+        // Update Batch Data
+        document.getElementById('updateBatchBtn').addEventListener('click', async () => {
+            if (!program) {
+                alert('Please connect wallet first');
+                return;
+            }
+            
+            const batchId = document.getElementById('updateBatchId').value;
+            const serialNumber = document.getElementById('updateSerialNumber').value;
+            const quantity = document.getElementById('updateQuantity').value;
+            const uri = document.getElementById('updateUri').value;
+            
+            if (!batchId || !serialNumber || !quantity || !uri) {
+                alert('Please fill all fields');
+                return;
+            }
+            
+            try {
+                showStatus('updateBatchStatus', 'Updating batch data...', 'info');
+                
+                const [registryPDA] = await findPDA([Buffer.from('registry')]);
+                const batchIdBN = new window.BN(batchId);
+                const [batchPDA] = await findPDA([
+                    Buffer.from('batch'),
+                    batchIdBN.toArrayLike(Buffer, 'le', 8)
+                ]);
+                
+                const tx = await program.methods
+                    .updateBatchWithData(serialNumber, new window.BN(quantity), uri)
+                    .accounts({
+                        registry: registryPDA,
+                        batch: batchPDA,
+                        verifier: walletPublicKey,
+                    })
+                    .rpc();
+                
+                showStatus('updateBatchStatus', `Batch ${batchId} updated! TX: ${tx.slice(0, 8)}...`, 'success');
+            } catch (err) {
+                console.error(err);
+                showStatus('updateBatchStatus', `Error: ${err.message}`, 'error');
+            }
+        });
+
+        // Link with Vintage
+        document.getElementById('linkVintageBtn').addEventListener('click', async () => {
+            if (!program) {
+                alert('Please connect wallet first');
+                return;
+            }
+            
+            const batchId = document.getElementById('linkBatchId').value;
+            const vintageId = document.getElementById('linkVintageId').value;
+            
+            if (!batchId || !vintageId) {
+                alert('Please fill all fields');
+                return;
+            }
+            
+            try {
+                showStatus('linkVintageStatus', 'Linking vintage...', 'info');
+                
+                const [registryPDA] = await findPDA([Buffer.from('registry')]);
+                const batchIdBN = new window.BN(batchId);
+                const [batchPDA] = await findPDA([
+                    Buffer.from('batch'),
+                    batchIdBN.toArrayLike(Buffer, 'le', 8)
+                ]);
+                
+                const tx = await program.methods
+                    .linkWithVintage(new window.BN(vintageId))
+                    .accounts({
+                        registry: registryPDA,
+                        batch: batchPDA,
+                        verifier: walletPublicKey,
+                    })
+                    .rpc();
+
+                showStatus('linkVintageStatus', `Batch ${batchId} linked to vintage ${vintageId}! TX: ${tx.slice(0, 8)}...`, 'success');
+            } catch (err) {
+                console.error(err);
+                showStatus('linkVintageStatus', `Error: ${err.message}`, 'error');
+            }
+        });
+
+        // Confirm Batch
+        document.getElementById('confirmBatchBtn').addEventListener('click', async () => {
+            if (!program) {
+                alert('Please connect wallet first');
+                return;
+            }
+            
+            const batchId = document.getElementById('confirmBatchId').value;
+            
+            if (!batchId) {
+                alert('Please enter batch ID');
+                return;
+            }
+            
+            try {
+                showStatus('confirmBatchStatus', 'Confirming batch...', 'info');
+                
+                const [registryPDA] = await findPDA([Buffer.from('registry')]);
+                const batchIdBN = new window.BN(batchId);
+                const [batchPDA] = await findPDA([
+                    Buffer.from('batch'),
+                    batchIdBN.toArrayLike(Buffer, 'le', 8)
+                ]);
+                
+                const tx = await program.methods
+                    .confirmBatch()
+                    .accounts({
+                        registry: registryPDA,
+                        batch: batchPDA,
+                        verifier: walletPublicKey,
+                    })
+                    .rpc();
+                
+                showStatus('confirmBatchStatus', `Batch ${batchId} confirmed! TX: ${tx.slice(0, 8)}...`, 'success');
+            } catch (err) {
+                console.error(err);
+                showStatus('confirmBatchStatus', `Error: ${err.message}`, 'error');
+            }
+        });
+
+        // Reject Batch
+        document.getElementById('rejectBatchBtn').addEventListener('click', async () => {
+            if (!program) {
+                alert('Please connect wallet first');
+                return;
+            }
+            
+            const batchId = document.getElementById('rejectBatchId').value;
+            const comment = document.getElementById('rejectComment').value;
+            
+            if (!batchId || !comment) {
+                alert('Please fill all fields');
+                return;
+            }
+            
+            try {
+                showStatus('rejectBatchStatus', 'Rejecting batch...', 'info');
+                
+                const [registryPDA] = await findPDA([Buffer.from('registry')]);
+                const batchIdBN = new window.BN(batchId);
+                const [batchPDA] = await findPDA([
+                    Buffer.from('batch'),
+                    batchIdBN.toArrayLike(Buffer, 'le', 8)
+                ]);
+                
+                const tx = await program.methods
+                    .rejectBatch(comment)
+                    .accounts({
+                        registry: registryPDA,
+                        batch: batchPDA,
+                        verifier: walletPublicKey,
+                    })
+                    .rpc();
+                
+                showStatus('rejectBatchStatus', `Batch ${batchId} rejected! TX: ${tx.slice(0, 8)}...`, 'success');
+            } catch (err) {
+                console.error(err);
+                showStatus('rejectBatchStatus', `Error: ${err.message}`, 'error');
+            }
+        });
+
+        // Fractionalize Batch
+        document.getElementById('fractionalizeBatchBtn').addEventListener('click', async () => {
+            if (!program) {
+                alert('Please connect wallet first');
+                return;
+            }
+            
+            const batchId = document.getElementById('fractionalizeBatchId').value;
+            const mintAddress = document.getElementById('tokenMintAddress').value;
+            const tokenAccount = document.getElementById('tokenAccountAddress').value;
+            
+            if (!batchId || !mintAddress || !tokenAccount) {
+                alert('Please fill all fields');
+                return;
+            }
+            
+            try {
+                showStatus('fractionalizeBatchStatus', 'Fractionalizing batch...', 'info');
+                
+                const [registryPDA] = await findPDA([Buffer.from('registry')]);
+                const batchIdBN = new window.BN(batchId);
+                const [batchPDA] = await findPDA([
+                    Buffer.from('batch'),
+                    batchIdBN.toArrayLike(Buffer, 'le', 8)
+                ]);
+                
+                const tx = await program.methods
+                    .fractionalizeBatch()
+                    .accounts({
+                        registry: registryPDA,
+                        batch: batchPDA,
+                        tokenMint: new solanaWeb3.PublicKey(mintAddress),
+                        tokenAccount: new solanaWeb3.PublicKey(tokenAccount),
+                        owner: walletPublicKey,
+                        tokenProgram: splToken.TOKEN_PROGRAM_ID,
+                    })
+                    .rpc();
+                
+                showStatus('fractionalizeBatchStatus', `Batch ${batchId} fractionalized! TX: ${tx.slice(0, 8)}...`, 'success');
+            } catch (err) {
+                console.error(err);
+                showStatus('fractionalizeBatchStatus', `Error: ${err.message}`, 'error');
+            }
+        });
+
+        // Query Batch Info
+        document.getElementById('queryBatchBtn').addEventListener('click', async () => {
+            if (!program) {
+                alert('Please connect wallet first');
+                return;
+            }
+            
+            const batchId = document.getElementById('queryBatchId').value;
+            
+            if (!batchId) {
+                alert('Please enter batch ID');
+                return;
+            }
+            
+            try {
+                showStatus('queryBatchStatus', 'Fetching batch info...', 'info');
+                
+                const batchIdBN = new window.BN(batchId);
+                const [batchPDA] = await findPDA([
+                    Buffer.from('batch'),
+                    batchIdBN.toArrayLike(Buffer, 'le', 8)
+                ]);
+                
+                const batchAccount = await program.account.batch.fetch(batchPDA);
+                
+                const statusMap = ['Pending', 'Confirmed', 'Rejected', 'Fractionalized'];
+                const status = statusMap[Object.keys(batchAccount.status)[0]] || 'Unknown';
+                
+                const info = `
+                    Batch ID: ${batchAccount.tokenId.toString()}
+                    Owner: ${batchAccount.owner.toString().slice(0, 8)}...
+                    Status: ${status}
+                    Quantity: ${batchAccount.quantity.toString()} tons CO2
+                    Serial: ${batchAccount.serialNumber || 'Not set'}
+                    Vintage ID: ${batchAccount.projectVintageId.toString()}
+                `;
+                
+                showStatus('queryBatchStatus', info, 'success');
+            } catch (err) {
+                console.error(err);
+                showStatus('queryBatchStatus', `Error: Batch not found or ${err.message}`, 'error');
+            }
+        });
+    </script>
+</body>
+</html>
