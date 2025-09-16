@@ -1,8 +1,8 @@
 import { useState, useCallback, useMemo, useEffect } from 'react';
 import { useConnection, useWallet } from '@solana/wallet-adapter-react';
 import { Program, AnchorProvider, setProvider } from '@coral-xyz/anchor';
-import { PublicKey, SystemProgram } from '@solana/web3.js';
-import { TOKEN_PROGRAM_ID } from '@solana/spl-token';
+import { PublicKey, SystemProgram, Keypair } from '@solana/web3.js';
+import { TOKEN_PROGRAM_ID, ASSOCIATED_TOKEN_PROGRAM_ID } from '@solana/spl-token';
 import BN from 'bn.js';
 import toast from 'react-hot-toast';
 
@@ -59,6 +59,7 @@ export const useAnchorProgram = () => {
     } catch (error) {
       // If registry doesn't exist yet, allow the current wallet to initialize it
       setIsRegistryAdmin(true);
+      console.log('in checkregistryadmin catch block')
     }
   }, [program, publicKey, findPDA]);
 
@@ -100,7 +101,7 @@ export const useAnchorProgram = () => {
   }, [program, publicKey, findPDA]);
 
   // Mint Empty Batch
-  const mintEmptyBatch = useCallback(async (batchId: string) => {
+  const mintEmptyBatch = useCallback(async () => {
     if (!program || !publicKey) {
       throw new Error('Wallet not connected');
     }
@@ -108,23 +109,40 @@ export const useAnchorProgram = () => {
     setLoading(true);
     try {
       const [registryPDA] = await findPDA([Buffer.from('registry')]);
-      const batchIdBN = new BN(batchId);
+      
+      // Generate a new keypair for the batch NFT mint
+      const mintKeypair = Keypair.generate();
       const [batchPDA] = await findPDA([
         Buffer.from('batch'),
-        batchIdBN.toArrayLike(Buffer, 'le', 8)
+        mintKeypair.publicKey.toBuffer()
       ]);
 
+      // Get or create associated token account
+      const [tokenAccount] = await PublicKey.findProgramAddress(
+        [
+          publicKey.toBuffer(),
+          TOKEN_PROGRAM_ID.toBuffer(),
+          mintKeypair.publicKey.toBuffer(),
+        ],
+        ASSOCIATED_TOKEN_PROGRAM_ID
+      );
+
       const tx = await program.methods
-        .mintEmptyBatch(batchIdBN)
+        .mintEmptyBatch()
         .accounts({
           registry: registryPDA,
           batch: batchPDA,
+          mint: mintKeypair.publicKey,
+          tokenAccount: tokenAccount,
           user: publicKey,
           systemProgram: SystemProgram.programId,
+          tokenProgram: TOKEN_PROGRAM_ID,
+          associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+          rent: new PublicKey('SysvarRent111111111111111111111111111111111'),
         })
         .rpc();
 
-      toast.success(`Batch ${batchId} minted! TX: ${tx.slice(0, 8)}...`);
+      toast.success(`Batch minted! TX: ${tx.slice(0, 8)}...`);
       return tx;
     } catch (error: any) {
       toast.error(`Error: ${error.message}`);
@@ -136,10 +154,10 @@ export const useAnchorProgram = () => {
 
   // Update Batch Data
   const updateBatchData = useCallback(async (
-    batchId: string,
+    mintAddress: string,
     serialNumber: string,
     quantity: string,
-    uri: string
+    projectVintageId: string
   ) => {
     if (!program || !publicKey) {
       throw new Error('Wallet not connected');
@@ -148,14 +166,14 @@ export const useAnchorProgram = () => {
     setLoading(true);
     try {
       const [registryPDA] = await findPDA([Buffer.from('registry')]);
-      const batchIdBN = new BN(batchId);
+      const mintKey = new PublicKey(mintAddress);
       const [batchPDA] = await findPDA([
         Buffer.from('batch'),
-        batchIdBN.toArrayLike(Buffer, 'le', 8)
+        mintKey.toBuffer()
       ]);
 
       const tx = await program.methods
-        .updateBatchWithData(serialNumber, new BN(quantity), uri)
+        .updateBatchData(serialNumber, new BN(quantity), new BN(projectVintageId))
         .accounts({
           registry: registryPDA,
           batch: batchPDA,
@@ -163,41 +181,7 @@ export const useAnchorProgram = () => {
         })
         .rpc();
 
-      toast.success(`Batch ${batchId} updated! TX: ${tx.slice(0, 8)}...`);
-      return tx;
-    } catch (error: any) {
-      toast.error(`Error: ${error.message}`);
-      throw error;
-    } finally {
-      setLoading(false);
-    }
-  }, [program, publicKey, findPDA]);
-
-  // Link with Vintage
-  const linkWithVintage = useCallback(async (batchId: string, vintageId: string) => {
-    if (!program || !publicKey) {
-      throw new Error('Wallet not connected');
-    }
-
-    setLoading(true);
-    try {
-      const [registryPDA] = await findPDA([Buffer.from('registry')]);
-      const batchIdBN = new BN(batchId);
-      const [batchPDA] = await findPDA([
-        Buffer.from('batch'),
-        batchIdBN.toArrayLike(Buffer, 'le', 8)
-      ]);
-
-      const tx = await program.methods
-        .linkWithVintage(new BN(vintageId))
-        .accounts({
-          registry: registryPDA,
-          batch: batchPDA,
-          verifier: publicKey,
-        })
-        .rpc();
-
-      toast.success(`Batch ${batchId} linked to vintage ${vintageId}! TX: ${tx.slice(0, 8)}...`);
+      toast.success(`Batch updated! TX: ${tx.slice(0, 8)}...`);
       return tx;
     } catch (error: any) {
       toast.error(`Error: ${error.message}`);
@@ -208,7 +192,7 @@ export const useAnchorProgram = () => {
   }, [program, publicKey, findPDA]);
 
   // Confirm Batch
-  const confirmBatch = useCallback(async (batchId: string) => {
+  const confirmBatch = useCallback(async (mintAddress: string) => {
     if (!program || !publicKey) {
       throw new Error('Wallet not connected');
     }
@@ -216,10 +200,17 @@ export const useAnchorProgram = () => {
     setLoading(true);
     try {
       const [registryPDA] = await findPDA([Buffer.from('registry')]);
-      const batchIdBN = new BN(batchId);
+      const mintKey = new PublicKey(mintAddress);
       const [batchPDA] = await findPDA([
         Buffer.from('batch'),
-        batchIdBN.toArrayLike(Buffer, 'le', 8)
+        mintKey.toBuffer()
+      ]);
+      
+      // Get the batch account to find serial number for serial tracker
+      const batchAccount = await program.account.batch.fetch(batchPDA) as any;
+      const [serialTrackerPDA] = await findPDA([
+        Buffer.from('serial'),
+        Buffer.from(batchAccount.serialNumber)
       ]);
 
       const tx = await program.methods
@@ -227,11 +218,13 @@ export const useAnchorProgram = () => {
         .accounts({
           registry: registryPDA,
           batch: batchPDA,
+          serialTracker: serialTrackerPDA,
           verifier: publicKey,
+          systemProgram: SystemProgram.programId,
         })
         .rpc();
 
-      toast.success(`Batch ${batchId} confirmed! TX: ${tx.slice(0, 8)}...`);
+      toast.success(`Batch confirmed! TX: ${tx.slice(0, 8)}...`);
       return tx;
     } catch (error: any) {
       toast.error(`Error: ${error.message}`);
@@ -242,7 +235,7 @@ export const useAnchorProgram = () => {
   }, [program, publicKey, findPDA]);
 
   // Reject Batch
-  const rejectBatch = useCallback(async (batchId: string, comment: string) => {
+  const rejectBatch = useCallback(async (mintAddress: string, comment: string) => {
     if (!program || !publicKey) {
       throw new Error('Wallet not connected');
     }
@@ -250,10 +243,10 @@ export const useAnchorProgram = () => {
     setLoading(true);
     try {
       const [registryPDA] = await findPDA([Buffer.from('registry')]);
-      const batchIdBN = new BN(batchId);
+      const mintKey = new PublicKey(mintAddress);
       const [batchPDA] = await findPDA([
         Buffer.from('batch'),
-        batchIdBN.toArrayLike(Buffer, 'le', 8)
+        mintKey.toBuffer()
       ]);
 
       const tx = await program.methods
@@ -265,7 +258,7 @@ export const useAnchorProgram = () => {
         })
         .rpc();
 
-      toast.success(`Batch ${batchId} rejected! TX: ${tx.slice(0, 8)}...`);
+      toast.success(`Batch rejected! TX: ${tx.slice(0, 8)}...`);
       return tx;
     } catch (error: any) {
       toast.error(`Error: ${error.message}`);
@@ -276,11 +269,7 @@ export const useAnchorProgram = () => {
   }, [program, publicKey, findPDA]);
 
   // Fractionalize Batch
-  const fractionalizeBatch = useCallback(async (
-    batchId: string,
-    tokenMint: string,
-    tokenAccount: string
-  ) => {
+  const fractionalizeBatch = useCallback(async (mintAddress: string) => {
     if (!program || !publicKey) {
       throw new Error('Wallet not connected');
     }
@@ -288,25 +277,70 @@ export const useAnchorProgram = () => {
     setLoading(true);
     try {
       const [registryPDA] = await findPDA([Buffer.from('registry')]);
-      const batchIdBN = new BN(batchId);
+      const mintKey = new PublicKey(mintAddress);
       const [batchPDA] = await findPDA([
         Buffer.from('batch'),
-        batchIdBN.toArrayLike(Buffer, 'le', 8)
+        mintKey.toBuffer()
       ]);
+
+      // Get batch account to get project vintage ID
+      const batchAccount = await program.account.batch.fetch(batchPDA) as any;
+      
+      // Derive carbon token mint PDA
+      const [carbonTokenMintPDA] = await findPDA([
+        Buffer.from('carbon_token'),
+        batchAccount.projectVintageId.toArrayLike(Buffer, 'le', 8)
+      ]);
+
+      // Get or create associated token account for carbon tokens
+      const [carbonTokenAccount] = await PublicKey.findProgramAddress(
+        [
+          publicKey.toBuffer(),
+          TOKEN_PROGRAM_ID.toBuffer(),
+          carbonTokenMintPDA.toBuffer(),
+        ],
+        ASSOCIATED_TOKEN_PROGRAM_ID
+      );
+
+      // Get NFT token account (should exist from mint)
+      const [nftTokenAccount] = await PublicKey.findProgramAddress(
+        [
+          publicKey.toBuffer(),
+          TOKEN_PROGRAM_ID.toBuffer(),
+          mintKey.toBuffer(),
+        ],
+        ASSOCIATED_TOKEN_PROGRAM_ID
+      );
+
+      // Get escrow NFT account
+      const [escrowNftAccount] = await PublicKey.findProgramAddress(
+        [
+          registryPDA.toBuffer(),
+          Buffer.from([6, 221, 246, 225, 215, 101, 161, 147, 217, 203, 225, 70, 206, 235, 121, 172, 28, 180, 133, 237, 95, 91, 55, 145, 58, 140, 245, 133, 126, 255, 0, 169]),
+          mintKey.toBuffer(),
+        ],
+        TOKEN_PROGRAM_ID
+      );
 
       const tx = await program.methods
         .fractionalizeBatch()
         .accounts({
           registry: registryPDA,
           batch: batchPDA,
-          tokenMint: new PublicKey(tokenMint),
-          tokenAccount: new PublicKey(tokenAccount),
+          nftTokenAccount: nftTokenAccount,
+          nftMint: mintKey,
+          escrowNftAccount: escrowNftAccount,
+          carbonTokenMint: carbonTokenMintPDA,
+          carbonTokenAccount: carbonTokenAccount,
           owner: publicKey,
           tokenProgram: TOKEN_PROGRAM_ID,
+          associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+          systemProgram: SystemProgram.programId,
+          rent: new PublicKey('SysvarRent111111111111111111111111111111111'),
         })
         .rpc();
 
-      toast.success(`Batch ${batchId} fractionalized! TX: ${tx.slice(0, 8)}...`);
+      toast.success(`Batch fractionalized! TX: ${tx.slice(0, 8)}...`);
       return tx;
     } catch (error: any) {
       toast.error(`Error: ${error.message}`);
@@ -317,16 +351,16 @@ export const useAnchorProgram = () => {
   }, [program, publicKey, findPDA]);
 
   // Query Batch Info
-  const queryBatchInfo = useCallback(async (batchId: string): Promise<Batch> => {
+  const queryBatchInfo = useCallback(async (mintAddress: string): Promise<Batch> => {
     if (!program) {
       throw new Error('Program not initialized');
     }
 
     try {
-      const batchIdBN = new BN(batchId);
+      const mintKey = new PublicKey(mintAddress);
       const [batchPDA] = await findPDA([
         Buffer.from('batch'),
-        batchIdBN.toArrayLike(Buffer, 'le', 8)
+        mintKey.toBuffer()
       ]);
 
       const batchAccount = await program.account.batch.fetch(batchPDA) as any;
@@ -358,11 +392,11 @@ export const useAnchorProgram = () => {
       return {
         tokenId: batchAccount.tokenId as BN,
         owner: batchAccount.owner as PublicKey,
+        mint: batchAccount.mint as PublicKey,
         status,
-        quantity: batchAccount.quantity as BN,
         serialNumber: (batchAccount.serialNumber as string) || '',
+        quantity: batchAccount.quantity as BN,
         projectVintageId: (batchAccount.projectVintageId as BN) || new BN(0),
-        uri: (batchAccount.uri as string) || '',
         bump: batchAccount.bump as number,
       };
     } catch (error: any) {
@@ -372,6 +406,117 @@ export const useAnchorProgram = () => {
     }
   }, [program, findPDA]);
 
+  // Check Serial Number
+  const checkSerialNumber = useCallback(async (serialNumber: string): Promise<boolean> => {
+    if (!program) {
+      throw new Error('Program not initialized');
+    }
+
+    try {
+      const [serialTrackerPDA] = await findPDA([
+        Buffer.from('serial'),
+        Buffer.from(serialNumber)
+      ]);
+
+      const result = await program.methods
+        .checkSerialNumber(serialNumber)
+        .accounts({
+          serialTracker: serialTrackerPDA,
+        })
+        .view();
+
+      return result as boolean;
+    } catch (error: any) {
+      console.error('Error checking serial number:', error);
+      return false;
+    }
+  }, [program, findPDA]);
+
+  // Admin: Pause Contract
+  const pauseContract = useCallback(async () => {
+    if (!program || !publicKey) {
+      throw new Error('Wallet not connected');
+    }
+
+    setLoading(true);
+    try {
+      const [registryPDA] = await findPDA([Buffer.from('registry')]);
+
+      const tx = await program.methods
+        .pause()
+        .accounts({
+          registry: registryPDA,
+          authority: publicKey,
+        })
+        .rpc();
+
+      toast.success(`Contract paused! TX: ${tx.slice(0, 8)}...`);
+      return tx;
+    } catch (error: any) {
+      toast.error(`Error: ${error.message}`);
+      throw error;
+    } finally {
+      setLoading(false);
+    }
+  }, [program, publicKey, findPDA]);
+
+  // Admin: Unpause Contract
+  const unpauseContract = useCallback(async () => {
+    if (!program || !publicKey) {
+      throw new Error('Wallet not connected');
+    }
+
+    setLoading(true);
+    try {
+      const [registryPDA] = await findPDA([Buffer.from('registry')]);
+
+      const tx = await program.methods
+        .unpause()
+        .accounts({
+          registry: registryPDA,
+          authority: publicKey,
+        })
+        .rpc();
+
+      toast.success(`Contract unpaused! TX: ${tx.slice(0, 8)}...`);
+      return tx;
+    } catch (error: any) {
+      toast.error(`Error: ${error.message}`);
+      throw error;
+    } finally {
+      setLoading(false);
+    }
+  }, [program, publicKey, findPDA]);
+
+  // Admin: Set Verifier
+  const setVerifier = useCallback(async (newVerifierAddress: string) => {
+    if (!program || !publicKey) {
+      throw new Error('Wallet not connected');
+    }
+
+    setLoading(true);
+    try {
+      const [registryPDA] = await findPDA([Buffer.from('registry')]);
+      const newVerifier = new PublicKey(newVerifierAddress);
+
+      const tx = await program.methods
+        .setVerifier(newVerifier)
+        .accounts({
+          registry: registryPDA,
+          authority: publicKey,
+        })
+        .rpc();
+
+      toast.success(`Verifier set! TX: ${tx.slice(0, 8)}...`);
+      return tx;
+    } catch (error: any) {
+      toast.error(`Error: ${error.message}`);
+      throw error;
+    } finally {
+      setLoading(false);
+    }
+  }, [program, publicKey, findPDA]);
+
   return {
     program,
     isRegistryAdmin,
@@ -380,10 +525,13 @@ export const useAnchorProgram = () => {
     initializeRegistry,
     mintEmptyBatch,
     updateBatchData,
-    linkWithVintage,
     confirmBatch,
     rejectBatch,
     fractionalizeBatch,
     queryBatchInfo,
+    checkSerialNumber,
+    pauseContract,
+    unpauseContract,
+    setVerifier,
   };
 };

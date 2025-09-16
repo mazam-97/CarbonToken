@@ -3,7 +3,9 @@ import BN from 'bn.js';
 
 export interface Registry {
   authority: PublicKey;
+  verifier: PublicKey;
   batchCounter: BN;
+  paused: boolean;
   bump: number;
 }
 
@@ -17,23 +19,27 @@ export enum BatchStatus {
 export interface Batch {
   tokenId: BN;
   owner: PublicKey;
+  mint: PublicKey;
   status: BatchStatus;
-  quantity: BN;
   serialNumber: string;
+  quantity: BN;
   projectVintageId: BN;
-  uri: string;
   bump: number;
 }
 
+export interface SerialNumberTracker {
+  isUsed: boolean;
+  batchTokenId: BN;
+  confirmedAt: BN;
+}
+
 export interface BatchFormData {
-  batchId: string;
+  mintAddress?: string;
   serialNumber?: string;
   quantity?: string;
-  uri?: string;
   vintageId?: string;
   comment?: string;
-  tokenMint?: string;
-  tokenAccount?: string;
+  verifierAddress?: string;
 }
 
 export interface WalletContextState {

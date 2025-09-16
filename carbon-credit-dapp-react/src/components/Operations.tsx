@@ -13,11 +13,14 @@ const Operations: React.FC = () => {
     initializeRegistry,
     mintEmptyBatch,
     updateBatchData,
-    linkWithVintage,
     confirmBatch,
     rejectBatch,
     fractionalizeBatch,
     queryBatchInfo,
+    checkSerialNumber,
+    pauseContract,
+    unpauseContract,
+    setVerifier,
   } = useAnchorProgram();
 
   const [batchInfo, setBatchInfo] = useState<Batch | null>(null);
@@ -30,68 +33,98 @@ const Operations: React.FC = () => {
     }
   };
 
-  const handleMintEmptyBatch = async (data: BatchFormData) => {
-    if (!data.batchId) return;
+  const handleMintEmptyBatch = async () => {
     try {
-      await mintEmptyBatch(data.batchId);
+      await mintEmptyBatch();
     } catch (error) {
       console.error('Failed to mint batch:', error);
     }
   };
 
   const handleUpdateBatchData = async (data: BatchFormData) => {
-    if (!data.batchId || !data.serialNumber || !data.quantity || !data.uri) return;
+    if (!data.mintAddress || !data.serialNumber || !data.quantity || !data.vintageId) return;
     try {
-      await updateBatchData(data.batchId, data.serialNumber, data.quantity, data.uri);
+      await updateBatchData(data.mintAddress, data.serialNumber, data.quantity, data.vintageId);
     } catch (error) {
       console.error('Failed to update batch:', error);
     }
   };
 
-  const handleLinkWithVintage = async (data: BatchFormData) => {
-    if (!data.batchId || !data.vintageId) return;
-    try {
-      await linkWithVintage(data.batchId, data.vintageId);
-    } catch (error) {
-      console.error('Failed to link vintage:', error);
-    }
-  };
-
   const handleConfirmBatch = async (data: BatchFormData) => {
-    if (!data.batchId) return;
+    if (!data.mintAddress) return;
     try {
-      await confirmBatch(data.batchId);
+      await confirmBatch(data.mintAddress);
     } catch (error) {
       console.error('Failed to confirm batch:', error);
     }
   };
 
   const handleRejectBatch = async (data: BatchFormData) => {
-    if (!data.batchId || !data.comment) return;
+    if (!data.mintAddress || !data.comment) return;
     try {
-      await rejectBatch(data.batchId, data.comment);
+      await rejectBatch(data.mintAddress, data.comment);
     } catch (error) {
       console.error('Failed to reject batch:', error);
     }
   };
 
   const handleFractionalizeBatch = async (data: BatchFormData) => {
-    if (!data.batchId || !data.tokenMint || !data.tokenAccount) return;
+    if (!data.mintAddress) return;
     try {
-      await fractionalizeBatch(data.batchId, data.tokenMint, data.tokenAccount);
+      await fractionalizeBatch(data.mintAddress);
     } catch (error) {
       console.error('Failed to fractionalize batch:', error);
     }
   };
 
   const handleQueryBatch = async (data: BatchFormData) => {
-    if (!data.batchId) return;
+    if (!data.mintAddress) return;
     try {
-      const info = await queryBatchInfo(data.batchId);
+      const info = await queryBatchInfo(data.mintAddress);
       setBatchInfo(info);
     } catch (error) {
       console.error('Failed to query batch:', error);
       setBatchInfo(null);
+    }
+  };
+
+  const handleCheckSerialNumber = async (data: BatchFormData) => {
+    if (!data.serialNumber) return;
+    try {
+      const isUsed = await checkSerialNumber(data.serialNumber);
+      if (isUsed) {
+        alert(`Serial number "${data.serialNumber}" is already used!`);
+      } else {
+        alert(`Serial number "${data.serialNumber}" is available!`);
+      }
+    } catch (error) {
+      console.error('Failed to check serial number:', error);
+      alert('Failed to check serial number');
+    }
+  };
+
+  const handlePauseContract = async () => {
+    try {
+      await pauseContract();
+    } catch (error) {
+      console.error('Failed to pause contract:', error);
+    }
+  };
+
+  const handleUnpauseContract = async () => {
+    try {
+      await unpauseContract();
+    } catch (error) {
+      console.error('Failed to unpause contract:', error);
+    }
+  };
+
+  const handleSetVerifier = async (data: BatchFormData) => {
+    if (!data.verifierAddress) return;
+    try {
+      await setVerifier(data.verifierAddress);
+    } catch (error) {
+      console.error('Failed to set verifier:', error);
     }
   };
 
@@ -127,17 +160,28 @@ const Operations: React.FC = () => {
       {/* Mint Empty Batch */}
       <OperationCard
         title="Mint Empty Batch"
-        description="Create a new carbon credit batch"
+        description="Create a new carbon credit batch NFT"
         buttonText="Mint Empty Batch"
         buttonVariant="primary"
         onSubmit={handleMintEmptyBatch}
         loading={loading}
+        fields={[]}
+      />
+
+      {/* Check Serial Number */}
+      <OperationCard
+        title="Check Serial Number"
+        description="Verify if a serial number is already used"
+        buttonText="Check Serial Number"
+        buttonVariant="primary"
+        onSubmit={handleCheckSerialNumber}
+        loading={loading}
         fields={[
           {
-            name: 'batchId',
-            label: 'Batch ID',
-            type: 'number',
-            placeholder: 'Enter unique batch ID',
+            name: 'serialNumber',
+            label: 'Serial Number',
+            type: 'text',
+            placeholder: 'e.g., VCS-001-2024',
             required: true,
           },
         ]}
@@ -146,17 +190,17 @@ const Operations: React.FC = () => {
       {/* Update Batch Data */}
       <OperationCard
         title="Update Batch Data"
-        description="Add metadata to an existing batch"
+        description="Add carbon credit data to an existing batch"
         buttonText="Update Batch"
         buttonVariant="primary"
         onSubmit={handleUpdateBatchData}
         loading={loading}
         fields={[
           {
-            name: 'batchId',
-            label: 'Batch ID',
-            type: 'number',
-            placeholder: 'Enter batch ID',
+            name: 'mintAddress',
+            label: 'Batch Mint Address',
+            type: 'text',
+            placeholder: 'Enter batch NFT mint address',
             required: true,
           },
           {
@@ -174,32 +218,6 @@ const Operations: React.FC = () => {
             required: true,
           },
           {
-            name: 'uri',
-            label: 'Metadata URI',
-            type: 'text',
-            placeholder: 'https://metadata.example.com/batch.json',
-            required: true,
-          },
-        ]}
-      />
-
-      {/* Link with Vintage */}
-      <OperationCard
-        title="Link with Project Vintage"
-        description="Associate batch with a project vintage"
-        buttonText="Link Vintage"
-        buttonVariant="primary"
-        onSubmit={handleLinkWithVintage}
-        loading={loading}
-        fields={[
-          {
-            name: 'batchId',
-            label: 'Batch ID',
-            type: 'number',
-            placeholder: 'Enter batch ID',
-            required: true,
-          },
-          {
             name: 'vintageId',
             label: 'Project Vintage ID',
             type: 'number',
@@ -212,7 +230,7 @@ const Operations: React.FC = () => {
       {/* Confirm Batch */}
       <OperationCard
         title="Confirm Batch"
-        description="Approve batch for tokenization (Admin only)"
+        description="Approve batch for tokenization (Verifier only)"
         buttonText="Confirm Batch"
         buttonVariant="success"
         onSubmit={handleConfirmBatch}
@@ -220,10 +238,10 @@ const Operations: React.FC = () => {
         disabled={!isRegistryAdmin}
         fields={[
           {
-            name: 'batchId',
-            label: 'Batch ID',
-            type: 'number',
-            placeholder: 'Enter batch ID',
+            name: 'mintAddress',
+            label: 'Batch Mint Address',
+            type: 'text',
+            placeholder: 'Enter batch NFT mint address',
             required: true,
           },
         ]}
@@ -232,7 +250,7 @@ const Operations: React.FC = () => {
       {/* Reject Batch */}
       <OperationCard
         title="Reject Batch"
-        description="Reject batch with reason (Admin only)"
+        description="Reject batch with reason (Verifier only)"
         buttonText="Reject Batch"
         buttonVariant="danger"
         onSubmit={handleRejectBatch}
@@ -240,10 +258,10 @@ const Operations: React.FC = () => {
         disabled={!isRegistryAdmin}
         fields={[
           {
-            name: 'batchId',
-            label: 'Batch ID',
-            type: 'number',
-            placeholder: 'Enter batch ID',
+            name: 'mintAddress',
+            label: 'Batch Mint Address',
+            type: 'text',
+            placeholder: 'Enter batch NFT mint address',
             required: true,
           },
           {
@@ -259,31 +277,59 @@ const Operations: React.FC = () => {
       {/* Fractionalize Batch */}
       <OperationCard
         title="Fractionalize Batch"
-        description="Convert confirmed batch to SPL tokens"
+        description="Convert confirmed batch to fungible carbon tokens"
         buttonText="Fractionalize to Tokens"
         buttonVariant="success"
         onSubmit={handleFractionalizeBatch}
         loading={loading}
         fields={[
           {
-            name: 'batchId',
-            label: 'Batch ID',
-            type: 'number',
-            placeholder: 'Enter batch ID',
+            name: 'mintAddress',
+            label: 'Batch Mint Address',
+            type: 'text',
+            placeholder: 'Enter batch NFT mint address',
             required: true,
           },
+        ]}
+      />
+
+      {/* Admin Functions */}
+      <OperationCard
+        title="Pause Contract"
+        description="Emergency pause all contract operations (Admin only)"
+        buttonText="Pause Contract"
+        buttonVariant="danger"
+        onSubmit={handlePauseContract}
+        loading={loading}
+        disabled={!isRegistryAdmin}
+        fields={[]}
+      />
+
+      <OperationCard
+        title="Unpause Contract"
+        description="Resume contract operations (Admin only)"
+        buttonText="Unpause Contract"
+        buttonVariant="success"
+        onSubmit={handleUnpauseContract}
+        loading={loading}
+        disabled={!isRegistryAdmin}
+        fields={[]}
+      />
+
+      <OperationCard
+        title="Set Verifier"
+        description="Assign verifier role to an address (Admin only)"
+        buttonText="Set Verifier"
+        buttonVariant="primary"
+        onSubmit={handleSetVerifier}
+        loading={loading}
+        disabled={!isRegistryAdmin}
+        fields={[
           {
-            name: 'tokenMint',
-            label: 'Token Mint Address',
+            name: 'verifierAddress',
+            label: 'Verifier Address',
             type: 'text',
-            placeholder: 'SPL Token Mint Address',
-            required: true,
-          },
-          {
-            name: 'tokenAccount',
-            label: 'Token Account Address',
-            type: 'text',
-            placeholder: 'Destination Token Account',
+            placeholder: 'Enter new verifier public key',
             required: true,
           },
         ]}
@@ -300,10 +346,10 @@ const Operations: React.FC = () => {
           loading={loading}
           fields={[
             {
-              name: 'batchId',
-              label: 'Batch ID',
-              type: 'number',
-              placeholder: 'Enter batch ID to query',
+              name: 'mintAddress',
+              label: 'Batch Mint Address',
+              type: 'text',
+              placeholder: 'Enter batch NFT mint address',
               required: true,
             },
           ]}

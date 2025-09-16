@@ -31,14 +31,12 @@ const OperationCard: React.FC<OperationCardProps> = ({
   fields,
 }) => {
   const [formData, setFormData] = useState<BatchFormData>({
-    batchId: '',
+    mintAddress: '',
     serialNumber: '',
     quantity: '',
-    uri: '',
     vintageId: '',
     comment: '',
-    tokenMint: '',
-    tokenAccount: '',
+    verifierAddress: '',
   });
 
   const [submitting, setSubmitting] = useState(false);
@@ -64,14 +62,12 @@ const OperationCard: React.FC<OperationCardProps> = ({
       await onSubmit(formData);
       // Reset form on success
       setFormData({
-        batchId: '',
+        mintAddress: '',
         serialNumber: '',
         quantity: '',
-        uri: '',
         vintageId: '',
         comment: '',
-        tokenMint: '',
-        tokenAccount: '',
+        verifierAddress: '',
       });
     } catch (error) {
       console.error('Operation failed:', error);
