@@ -13,6 +13,8 @@ declare_id!("7TFyk5WD1TtZ8UPcWS5YvPzyqaWPgUeq5vtYM6mMq19o");
 /// 2. Batch status lifecycle control  
 /// 3. Role-based access control
 /// 4. NFT to fungible token conversion tracking
+/// 
+/// 
 #[program]
 pub mod carbon_credit_mvp {
     use super::*;

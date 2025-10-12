@@ -30,9 +30,9 @@ export const useAnchorProgram = () => {
         commitment: 'confirmed',
         preflightCommitment: 'confirmed',
       });
-
+      console.log('provider',provider);
       setProvider(provider);
-      return new Program(IDL as any, PROGRAM_ID, provider);
+      return new Program(IDL, provider);
     } catch (error: any) {
       console.error('Error creating program:', error);
       toast.error(`Program initialization error: ${error.message}`);
@@ -54,7 +54,7 @@ export const useAnchorProgram = () => {
 
     try {
       const [registryPDA] = await findPDA([Buffer.from('registry')]);
-      const registryAccount = await program.account.registry.fetch(registryPDA) as any;
+      const registryAccount = await (program as any).account.registry.fetch(registryPDA);
       setIsRegistryAdmin(registryAccount.authority.toString() === publicKey.toString());
     } catch (error) {
       // If registry doesn't exist yet, allow the current wallet to initialize it
@@ -85,7 +85,7 @@ export const useAnchorProgram = () => {
         .accounts({
           registry: registryPDA,
           authority: publicKey,
-          systemProgram: SystemProgram.programId,
+          system_program: SystemProgram.programId,
         })
         .rpc();
 
@@ -128,16 +128,16 @@ export const useAnchorProgram = () => {
       );
 
       const tx = await program.methods
-        .mintEmptyBatch()
+        .mint_empty_batch()
         .accounts({
           registry: registryPDA,
           batch: batchPDA,
           mint: mintKeypair.publicKey,
-          tokenAccount: tokenAccount,
+          token_account: tokenAccount,
           user: publicKey,
-          systemProgram: SystemProgram.programId,
-          tokenProgram: TOKEN_PROGRAM_ID,
-          associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+          system_program: SystemProgram.programId,
+          token_program: TOKEN_PROGRAM_ID,
+          associated_token_program: ASSOCIATED_TOKEN_PROGRAM_ID,
           rent: new PublicKey('SysvarRent111111111111111111111111111111111'),
         })
         .rpc();
@@ -173,7 +173,7 @@ export const useAnchorProgram = () => {
       ]);
 
       const tx = await program.methods
-        .updateBatchData(serialNumber, new BN(quantity), new BN(projectVintageId))
+        .update_batch_data(serialNumber, new BN(quantity), new BN(projectVintageId))
         .accounts({
           registry: registryPDA,
           batch: batchPDA,
@@ -207,20 +207,20 @@ export const useAnchorProgram = () => {
       ]);
       
       // Get the batch account to find serial number for serial tracker
-      const batchAccount = await program.account.batch.fetch(batchPDA) as any;
+      const batchAccount = await (program as any).account.batch.fetch(batchPDA);
       const [serialTrackerPDA] = await findPDA([
         Buffer.from('serial'),
         Buffer.from(batchAccount.serialNumber)
       ]);
 
       const tx = await program.methods
-        .confirmBatch()
+        .confirm_batch()
         .accounts({
           registry: registryPDA,
           batch: batchPDA,
-          serialTracker: serialTrackerPDA,
+          serial_tracker: serialTrackerPDA,
           verifier: publicKey,
-          systemProgram: SystemProgram.programId,
+          system_program: SystemProgram.programId,
         })
         .rpc();
 
@@ -250,7 +250,7 @@ export const useAnchorProgram = () => {
       ]);
 
       const tx = await program.methods
-        .rejectBatch(comment)
+        .reject_batch(comment)
         .accounts({
           registry: registryPDA,
           batch: batchPDA,
@@ -284,7 +284,7 @@ export const useAnchorProgram = () => {
       ]);
 
       // Get batch account to get project vintage ID
-      const batchAccount = await program.account.batch.fetch(batchPDA) as any;
+      const batchAccount = await (program as any).account.batch.fetch(batchPDA);
       
       // Derive carbon token mint PDA
       const [carbonTokenMintPDA] = await findPDA([
@@ -323,19 +323,19 @@ export const useAnchorProgram = () => {
       );
 
       const tx = await program.methods
-        .fractionalizeBatch()
+        .fractionalize_batch()
         .accounts({
           registry: registryPDA,
           batch: batchPDA,
-          nftTokenAccount: nftTokenAccount,
-          nftMint: mintKey,
-          escrowNftAccount: escrowNftAccount,
-          carbonTokenMint: carbonTokenMintPDA,
-          carbonTokenAccount: carbonTokenAccount,
+          nft_token_account: nftTokenAccount,
+          nft_mint: mintKey,
+          escrow_nft_account: escrowNftAccount,
+          carbon_token_mint: carbonTokenMintPDA,
+          carbon_token_account: carbonTokenAccount,
           owner: publicKey,
-          tokenProgram: TOKEN_PROGRAM_ID,
-          associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
-          systemProgram: SystemProgram.programId,
+          token_program: TOKEN_PROGRAM_ID,
+          associated_token_program: ASSOCIATED_TOKEN_PROGRAM_ID,
+          system_program: SystemProgram.programId,
           rent: new PublicKey('SysvarRent111111111111111111111111111111111'),
         })
         .rpc();
@@ -363,7 +363,7 @@ export const useAnchorProgram = () => {
         mintKey.toBuffer()
       ]);
 
-      const batchAccount = await program.account.batch.fetch(batchPDA) as any;
+      const batchAccount = await (program as any).account.batch.fetch(batchPDA);
       
       // Convert status from program format to our enum
       let status = BatchStatus.Pending;
@@ -419,9 +419,9 @@ export const useAnchorProgram = () => {
       ]);
 
       const result = await program.methods
-        .checkSerialNumber(serialNumber)
+        .check_serial_number(serialNumber)
         .accounts({
-          serialTracker: serialTrackerPDA,
+          serial_tracker: serialTrackerPDA,
         })
         .view();
 
@@ -500,7 +500,7 @@ export const useAnchorProgram = () => {
       const newVerifier = new PublicKey(newVerifierAddress);
 
       const tx = await program.methods
-        .setVerifier(newVerifier)
+        .set_verifier(newVerifier)
         .accounts({
           registry: registryPDA,
           authority: publicKey,
