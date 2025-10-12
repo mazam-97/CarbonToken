@@ -1,20 +1,18 @@
 import React from 'react';
 import { ConnectionProvider, WalletProvider } from '@solana/wallet-adapter-react';
-import { WalletAdapterNetwork } from '@solana/wallet-adapter-base';
 import { PhantomWalletAdapter, SolflareWalletAdapter } from '@solana/wallet-adapter-wallets';
 import { WalletModalProvider } from '@solana/wallet-adapter-react-ui';
-import { clusterApiUrl } from '@solana/web3.js';
 import { Toaster } from 'react-hot-toast';
 
 import '@solana/wallet-adapter-react-ui/styles.css';
 import ErrorBoundary from './components/ErrorBoundary';
 import WalletConnection from './components/WalletConnection';
 import Operations from './components/Operations';
+import { RPC_ENDPOINT } from './config/program';
 
 function App() {
-  // You can also provide a custom RPC endpoint
-  const network = WalletAdapterNetwork.Devnet;
-  const endpoint = clusterApiUrl(network);
+  // Use custom RPC endpoint from config
+  const endpoint = RPC_ENDPOINT;
   
   // @solana/wallet-adapter-wallets includes all the adapters but supports tree shaking and lazy loading --
   // Only the wallets you configure here will be compiled into your application, and only the dependencies
@@ -24,7 +22,7 @@ function App() {
       new PhantomWalletAdapter(),
       new SolflareWalletAdapter(),
     ],
-    [network]
+    []
   );
 
   return (

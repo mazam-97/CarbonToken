@@ -1,20 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { useWallet } from '@solana/wallet-adapter-react';
 import { WalletMultiButton } from '@solana/wallet-adapter-react-ui';
 import { useAnchorProgram } from '../hooks/useAnchorProgram';
 
 const WalletConnection: React.FC = () => {
   const { connected, publicKey, connecting } = useWallet();
-  const { program, isRegistryAdmin, checkRegistryAdmin } = useAnchorProgram();
-  const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    if (connected && publicKey && program) {
-      setLoading(true);
-      checkRegistryAdmin()
-        .finally(() => setLoading(false));
-    }
-  }, [connected, publicKey, program, checkRegistryAdmin]);
+  const { isRegistryAdmin, loading } = useAnchorProgram();
 
   const formatAddress = (address: string) => {
     return `${address.slice(0, 4)}...${address.slice(-4)}`;

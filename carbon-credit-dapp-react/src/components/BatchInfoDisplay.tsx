@@ -30,8 +30,13 @@ const BatchInfoDisplay: React.FC<BatchInfoDisplayProps> = ({ batch }) => {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="space-y-3">
           <div>
-            <label className="block text-sm font-medium text-gray-700">Batch ID</label>
+            <label className="block text-sm font-medium text-gray-700">Token ID</label>
             <p className="text-lg font-semibold text-gray-900">{batch.tokenId.toString()}</p>
+          </div>
+          
+          <div>
+            <label className="block text-sm font-medium text-gray-700">NFT Mint Address</label>
+            <p className="text-sm font-mono text-gray-600 break-all">{formatAddress(batch.mint.toString())}</p>
           </div>
           
           <div>
@@ -45,11 +50,6 @@ const BatchInfoDisplay: React.FC<BatchInfoDisplayProps> = ({ batch }) => {
               {batch.status}
             </span>
           </div>
-          
-          <div>
-            <label className="block text-sm font-medium text-gray-700">Quantity</label>
-            <p className="text-lg font-semibold text-gray-900">{batch.quantity.toString()} tons CO₂</p>
-          </div>
         </div>
         
         <div className="space-y-3">
@@ -59,24 +59,18 @@ const BatchInfoDisplay: React.FC<BatchInfoDisplayProps> = ({ batch }) => {
           </div>
           
           <div>
+            <label className="block text-sm font-medium text-gray-700">Quantity</label>
+            <p className="text-lg font-semibold text-gray-900">{batch.quantity.toString()} tons CO₂</p>
+          </div>
+          
+          <div>
             <label className="block text-sm font-medium text-gray-700">Project Vintage ID</label>
             <p className="text-sm text-gray-600">{batch.projectVintageId.toString()}</p>
           </div>
           
           <div>
-            <label className="block text-sm font-medium text-gray-700">Metadata URI</label>
-            {batch.uri ? (
-              <a 
-                href={batch.uri} 
-                target="_blank" 
-                rel="noopener noreferrer"
-                className="text-sm text-blue-600 hover:text-blue-800 underline break-all"
-              >
-                {batch.uri}
-              </a>
-            ) : (
-              <p className="text-sm text-gray-400">Not set</p>
-            )}
+            <label className="block text-sm font-medium text-gray-700">Bump</label>
+            <p className="text-sm text-gray-600">{batch.bump}</p>
           </div>
         </div>
       </div>
