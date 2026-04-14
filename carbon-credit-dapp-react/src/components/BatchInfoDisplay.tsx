@@ -30,8 +30,13 @@ const BatchInfoDisplay: React.FC<BatchInfoDisplayProps> = ({ batch }) => {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="space-y-3">
           <div>
-            <label className="block text-sm font-medium text-gray-700">Batch ID</label>
+            <label className="block text-sm font-medium text-gray-700">Token ID</label>
             <p className="text-lg font-semibold text-gray-900">{batch.tokenId.toString()}</p>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700">Batch NFT mint</label>
+            <p className="text-xs font-mono text-gray-600 break-all">{batch.nftMint.toString()}</p>
           </div>
           
           <div>

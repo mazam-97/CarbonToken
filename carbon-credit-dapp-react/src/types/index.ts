@@ -15,6 +15,7 @@ export enum BatchStatus {
 }
 
 export interface Batch {
+  nftMint: PublicKey;
   tokenId: BN;
   owner: PublicKey;
   status: BatchStatus;
@@ -22,11 +23,13 @@ export interface Batch {
   serialNumber: string;
   projectVintageId: BN;
   uri: string;
-  bump: number;
 }
 
 export interface BatchFormData {
   batchId: string;
+  /** Metaplex-style NFT metadata for `mint_batch_nft` */
+  nftName?: string;
+  nftSymbol?: string;
   serialNumber?: string;
   quantity?: string;
   uri?: string;

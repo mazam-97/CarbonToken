@@ -6,7 +6,7 @@ resolution = true
 skip-lint = false
 
 [programs.devnet]
-anchor = "EtV14c4BbNT9Za2LYyzX6kcGFFYcfXtpUF83UZrEDpq1"
+anchor = "F1pN8uizaEUJhc6t5SGaoyVDz8Tf29t9Z37jQCdhe7Kd"
 
 [registry]
 url = "https://api.apr.dev"

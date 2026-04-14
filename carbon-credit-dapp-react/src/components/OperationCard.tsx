@@ -32,6 +32,8 @@ const OperationCard: React.FC<OperationCardProps> = ({
 }) => {
   const [formData, setFormData] = useState<BatchFormData>({
     batchId: '',
+    nftName: '',
+    nftSymbol: '',
     serialNumber: '',
     quantity: '',
     uri: '',

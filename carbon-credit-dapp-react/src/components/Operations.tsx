@@ -11,7 +11,7 @@ const Operations: React.FC = () => {
     isRegistryAdmin,
     loading,
     initializeRegistry,
-    mintEmptyBatch,
+    mintBatchNft,
     updateBatchData,
     linkWithVintage,
     confirmBatch,
@@ -30,10 +30,10 @@ const Operations: React.FC = () => {
     }
   };
 
-  const handleMintEmptyBatch = async (data: BatchFormData) => {
-    if (!data.batchId) return;
+  const handleMintBatchNft = async (data: BatchFormData) => {
+    if (!data.nftName?.trim() || !data.nftSymbol?.trim() || !data.uri?.trim()) return;
     try {
-      await mintEmptyBatch(data.batchId);
+      await mintBatchNft(data.nftName.trim(), data.nftSymbol.trim(), data.uri.trim());
     } catch (error) {
       console.error('Failed to mint batch:', error);
     }
@@ -85,9 +85,9 @@ const Operations: React.FC = () => {
   };
 
   const handleQueryBatch = async (data: BatchFormData) => {
-    if (!data.batchId) return;
+    if (!data.batchId?.trim()) return;
     try {
-      const info = await queryBatchInfo(data.batchId);
+      const info = await queryBatchInfo(data.batchId.trim());
       setBatchInfo(info);
     } catch (error) {
       console.error('Failed to query batch:', error);
@@ -124,20 +124,34 @@ const Operations: React.FC = () => {
         fields={[]}
       />
 
-      {/* Mint Empty Batch */}
+      {/* Mint Batch NFT */}
       <OperationCard
-        title="Mint Empty Batch"
-        description="Create a new carbon credit batch"
-        buttonText="Mint Empty Batch"
+        title="Mint Batch NFT"
+        description="Create a new batch NFT (Metaplex metadata + on-chain batch account)"
+        buttonText="Mint Batch NFT"
         buttonVariant="primary"
-        onSubmit={handleMintEmptyBatch}
+        onSubmit={handleMintBatchNft}
         loading={loading}
         fields={[
           {
-            name: 'batchId',
-            label: 'Batch ID',
-            type: 'number',
-            placeholder: 'Enter unique batch ID',
+            name: 'nftName',
+            label: 'NFT name',
+            type: 'text',
+            placeholder: 'e.g. Carbon Batch #1',
+            required: true,
+          },
+          {
+            name: 'nftSymbol',
+            label: 'NFT symbol',
+            type: 'text',
+            placeholder: 'e.g. CCB (max 10 chars)',
+            required: true,
+          },
+          {
+            name: 'uri',
+            label: 'Metadata URI',
+            type: 'text',
+            placeholder: 'https://…/metadata.json',
             required: true,
           },
         ]}
@@ -293,7 +307,7 @@ const Operations: React.FC = () => {
       <div className="md:col-span-2 lg:col-span-3">
         <OperationCard
           title="Query Batch Info"
-          description="Retrieve information about a specific batch"
+          description="Use the batch NFT mint address (from mint transaction or wallet)"
           buttonText="Get Batch Info"
           buttonVariant="primary"
           onSubmit={handleQueryBatch}
@@ -301,9 +315,9 @@ const Operations: React.FC = () => {
           fields={[
             {
               name: 'batchId',
-              label: 'Batch ID',
-              type: 'number',
-              placeholder: 'Enter batch ID to query',
+              label: 'Batch NFT mint address',
+              type: 'text',
+              placeholder: 'Base58 mint pubkey',
               required: true,
             },
           ]}

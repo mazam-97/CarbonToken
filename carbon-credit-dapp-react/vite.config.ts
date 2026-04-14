@@ -1,5 +1,11 @@
+import path from 'path'
+import { fileURLToPath } from 'url'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
+const repoRoot = path.resolve(__dirname, '..')
+const idlPath = path.join(repoRoot, 'target/idl/carbon_credit_tokenizer.json')
 
 // https://vitejs.dev/config/
 export default defineConfig({
@@ -12,6 +18,7 @@ export default defineConfig({
   },
   resolve: {
     alias: {
+      '@carbon-token/idl': idlPath,
       buffer: 'buffer',
       process: 'process',
       util: 'util',
@@ -20,6 +27,11 @@ export default defineConfig({
       path: 'path-browserify',
       os: 'os-browserify/browser',
       assert: 'assert',
+    },
+  },
+  server: {
+    fs: {
+      allow: [repoRoot],
     },
   },
   optimizeDeps: {
