@@ -40,54 +40,54 @@ const Operations: React.FC = () => {
   };
 
   const handleUpdateBatchData = async (data: BatchFormData) => {
-    if (!data.batchId || !data.serialNumber || !data.quantity || !data.uri) return;
+    if (!data.nftMint || !data.serialNumber || !data.quantity || !data.uri) return;
     try {
-      await updateBatchData(data.batchId, data.serialNumber, data.quantity, data.uri);
+      await updateBatchData(data.nftMint, data.serialNumber, data.quantity, data.uri);
     } catch (error) {
       console.error('Failed to update batch:', error);
     }
   };
 
   const handleLinkWithVintage = async (data: BatchFormData) => {
-    if (!data.batchId || !data.vintageId) return;
+    if (!data.nftMint || !data.vintageId) return;
     try {
-      await linkWithVintage(data.batchId, data.vintageId);
+      await linkWithVintage(data.nftMint, data.vintageId);
     } catch (error) {
       console.error('Failed to link vintage:', error);
     }
   };
 
   const handleConfirmBatch = async (data: BatchFormData) => {
-    if (!data.batchId) return;
+    if (!data.nftMint) return;
     try {
-      await confirmBatch(data.batchId);
+      await confirmBatch(data.nftMint);
     } catch (error) {
       console.error('Failed to confirm batch:', error);
     }
   };
 
   const handleRejectBatch = async (data: BatchFormData) => {
-    if (!data.batchId || !data.comment) return;
+    if (!data.nftMint || !data.comment) return;
     try {
-      await rejectBatch(data.batchId, data.comment);
+      await rejectBatch(data.nftMint, data.comment);
     } catch (error) {
       console.error('Failed to reject batch:', error);
     }
   };
 
   const handleFractionalizeBatch = async (data: BatchFormData) => {
-    if (!data.batchId || !data.tokenMint || !data.tokenAccount) return;
+    if (!data.nftMint || !data.tokenName || !data.tokenSymbol) return;
     try {
-      await fractionalizeBatch(data.batchId, data.tokenMint, data.tokenAccount);
+      await fractionalizeBatch(data.nftMint, data.tokenName, data.tokenSymbol);
     } catch (error) {
       console.error('Failed to fractionalize batch:', error);
     }
   };
 
   const handleQueryBatch = async (data: BatchFormData) => {
-    if (!data.batchId?.trim()) return;
+    if (!data.nftMint?.trim()) return;
     try {
-      const info = await queryBatchInfo(data.batchId.trim());
+      const info = await queryBatchInfo(data.nftMint.trim());
       setBatchInfo(info);
     } catch (error) {
       console.error('Failed to query batch:', error);
@@ -167,10 +167,10 @@ const Operations: React.FC = () => {
         loading={loading}
         fields={[
           {
-            name: 'batchId',
-            label: 'Batch ID',
-            type: 'number',
-            placeholder: 'Enter batch ID',
+            name: 'nftMint',
+            label: 'Batch NFT mint address',
+            type: 'text',
+            placeholder: 'Base58 mint pubkey',
             required: true,
           },
           {
@@ -207,10 +207,10 @@ const Operations: React.FC = () => {
         loading={loading}
         fields={[
           {
-            name: 'batchId',
-            label: 'Batch ID',
-            type: 'number',
-            placeholder: 'Enter batch ID',
+            name: 'nftMint',
+            label: 'Batch NFT mint address',
+            type: 'text',
+            placeholder: 'Base58 mint pubkey',
             required: true,
           },
           {
@@ -234,10 +234,10 @@ const Operations: React.FC = () => {
         disabled={!isRegistryAdmin}
         fields={[
           {
-            name: 'batchId',
-            label: 'Batch ID',
-            type: 'number',
-            placeholder: 'Enter batch ID',
+            name: 'nftMint',
+            label: 'Batch NFT mint address',
+            type: 'text',
+            placeholder: 'Base58 mint pubkey',
             required: true,
           },
         ]}
@@ -254,10 +254,10 @@ const Operations: React.FC = () => {
         disabled={!isRegistryAdmin}
         fields={[
           {
-            name: 'batchId',
-            label: 'Batch ID',
-            type: 'number',
-            placeholder: 'Enter batch ID',
+            name: 'nftMint',
+            label: 'Batch NFT mint address',
+            type: 'text',
+            placeholder: 'Base58 mint pubkey',
             required: true,
           },
           {
@@ -280,24 +280,24 @@ const Operations: React.FC = () => {
         loading={loading}
         fields={[
           {
-            name: 'batchId',
-            label: 'Batch ID',
-            type: 'number',
-            placeholder: 'Enter batch ID',
+            name: 'nftMint',
+            label: 'Batch NFT mint address',
+            type: 'text',
+            placeholder: 'Base58 mint pubkey',
             required: true,
           },
           {
-            name: 'tokenMint',
-            label: 'Token Mint Address',
+            name: 'tokenName',
+            label: 'Token name',
             type: 'text',
-            placeholder: 'SPL Token Mint Address',
+            placeholder: 'e.g. Carbon Credit Ton',
             required: true,
           },
           {
-            name: 'tokenAccount',
-            label: 'Token Account Address',
+            name: 'tokenSymbol',
+            label: 'Token symbol',
             type: 'text',
-            placeholder: 'Destination Token Account',
+            placeholder: 'e.g. CCT',
             required: true,
           },
         ]}
@@ -314,7 +314,7 @@ const Operations: React.FC = () => {
           loading={loading}
           fields={[
             {
-              name: 'batchId',
+              name: 'nftMint',
               label: 'Batch NFT mint address',
               type: 'text',
               placeholder: 'Base58 mint pubkey',

@@ -1,7 +1,7 @@
 import { useState, useCallback, useMemo, useEffect } from 'react';
 import { useConnection, useWallet } from '@solana/wallet-adapter-react';
 import { Program, AnchorProvider } from '@coral-xyz/anchor';
-import { Keypair, PublicKey, SystemProgram } from '@solana/web3.js';
+import { Connection, Keypair, PublicKey, SystemProgram } from '@solana/web3.js';
 
 const SYSVAR_RENT = new PublicKey('SysvarRent111111111111111111111111111111111');
 import {
@@ -14,6 +14,51 @@ import toast from 'react-hot-toast';
 
 import { PROGRAM_ID, IDL } from '../config/program';
 import { Batch, BatchStatus } from '../types';
+
+/** Byte offset of `nft_mint` in a serialized `Batch` account (after Anchor discriminator). */
+const BATCH_NFT_MINT_MEMCMP_OFFSET = 8;
+
+/**
+ * Resolve batch account by NFT mint.
+ *
+ * Current program uses PDA seeds `["batch", nft_mint]`.
+ * Some earlier client logic assumed `["batch", token_id]`.
+ * We support both by trying current PDA first, then falling back to memcmp scan.
+ */
+async function resolveBatchFromNftMint(
+  connection: Connection,
+  programId: PublicKey,
+  nftMint: PublicKey
+): Promise<{ tokenId: BN; batchPda: PublicKey }> {
+  // 1) Current program layout: ["batch", nft_mint]
+  const [batchPdaFromMint] = PublicKey.findProgramAddressSync(
+    [Buffer.from('batch'), nftMint.toBuffer()],
+    programId
+  );
+  const batchAccountInfo = await connection.getAccountInfo(batchPdaFromMint);
+  if (batchAccountInfo?.data) {
+    const tokenId = new BN(
+      Buffer.from(batchAccountInfo.data.subarray(8 + 32, 8 + 32 + 8)),
+      'le'
+    );
+    return { tokenId, batchPda: batchPdaFromMint };
+  }
+
+  // 2) Fallback: scan by `nft_mint` for legacy layouts.
+  const accounts = await connection.getProgramAccounts(programId, {
+    filters: [
+      { memcmp: { offset: BATCH_NFT_MINT_MEMCMP_OFFSET, bytes: nftMint.toBase58() } },
+    ],
+  });
+
+  if (accounts.length === 0) {
+    throw new Error('No batch found for this NFT mint. Check cluster and mint address.');
+  }
+
+  const raw = accounts[0].account.data;
+  const tokenId = new BN(Buffer.from(raw.subarray(8 + 32, 8 + 32 + 8)), 'le');
+  return { tokenId, batchPda: accounts[0].pubkey };
+}
 
 /** Metaplex Token Metadata program (metadata + master edition PDAs). */
 const TOKEN_METADATA_PROGRAM_ID = new PublicKey(
@@ -205,7 +250,7 @@ export const useAnchorProgram = () => {
 
   // Update Batch Data
   const updateBatchData = useCallback(async (
-    batchId: string,
+    batchNftMint: string,
     serialNumber: string,
     quantity: string,
     uri: string
@@ -217,11 +262,12 @@ export const useAnchorProgram = () => {
     setLoading(true);
     try {
       const [registryPDA] = await findPDA([Buffer.from('registry')]);
-      const batchIdBN = new BN(batchId);
-      const [batchPDA] = await findPDA([
-        Buffer.from('batch'),
-        batchIdBN.toArrayLike(Buffer, 'le', 8)
-      ]);
+      const mintPk = new PublicKey(batchNftMint);
+      const { batchPda: batchPDA } = await resolveBatchFromNftMint(
+        connection,
+        PROGRAM_ID,
+        mintPk
+      );
 
       const tx = await program.methods
         .updateBatchWithData(serialNumber, new BN(quantity), uri)
@@ -232,7 +278,7 @@ export const useAnchorProgram = () => {
         })
         .rpc();
 
-      toast.success(`Batch ${batchId} updated! TX: ${tx.slice(0, 8)}...`);
+      toast.success(`Batch updated! TX: ${tx.slice(0, 8)}...`);
       return tx;
     } catch (error: any) {
       toast.error(`Error: ${error.message}`);
@@ -240,10 +286,10 @@ export const useAnchorProgram = () => {
     } finally {
       setLoading(false);
     }
-  }, [program, publicKey, findPDA]);
+  }, [program, publicKey, findPDA, connection]);
 
   // Link with Vintage
-  const linkWithVintage = useCallback(async (batchId: string, vintageId: string) => {
+  const linkWithVintage = useCallback(async (batchNftMint: string, vintageId: string) => {
     if (!program || !publicKey) {
       throw new Error('Wallet not connected');
     }
@@ -251,11 +297,12 @@ export const useAnchorProgram = () => {
     setLoading(true);
     try {
       const [registryPDA] = await findPDA([Buffer.from('registry')]);
-      const batchIdBN = new BN(batchId);
-      const [batchPDA] = await findPDA([
-        Buffer.from('batch'),
-        batchIdBN.toArrayLike(Buffer, 'le', 8)
-      ]);
+      const mintPk = new PublicKey(batchNftMint);
+      const { batchPda: batchPDA } = await resolveBatchFromNftMint(
+        connection,
+        PROGRAM_ID,
+        mintPk
+      );
 
       const tx = await program.methods
         .linkWithVintage(new BN(vintageId))
@@ -266,7 +313,7 @@ export const useAnchorProgram = () => {
         })
         .rpc();
 
-      toast.success(`Batch ${batchId} linked to vintage ${vintageId}! TX: ${tx.slice(0, 8)}...`);
+      toast.success(`Batch linked to vintage ${vintageId}! TX: ${tx.slice(0, 8)}...`);
       return tx;
     } catch (error: any) {
       toast.error(`Error: ${error.message}`);
@@ -274,10 +321,10 @@ export const useAnchorProgram = () => {
     } finally {
       setLoading(false);
     }
-  }, [program, publicKey, findPDA]);
+  }, [program, publicKey, findPDA, connection]);
 
   // Confirm Batch
-  const confirmBatch = useCallback(async (batchId: string) => {
+  const confirmBatch = useCallback(async (batchNftMint: string) => {
     if (!program || !publicKey) {
       throw new Error('Wallet not connected');
     }
@@ -285,11 +332,12 @@ export const useAnchorProgram = () => {
     setLoading(true);
     try {
       const [registryPDA] = await findPDA([Buffer.from('registry')]);
-      const batchIdBN = new BN(batchId);
-      const [batchPDA] = await findPDA([
-        Buffer.from('batch'),
-        batchIdBN.toArrayLike(Buffer, 'le', 8)
-      ]);
+      const mintPk = new PublicKey(batchNftMint);
+      const { batchPda: batchPDA } = await resolveBatchFromNftMint(
+        connection,
+        PROGRAM_ID,
+        mintPk
+      );
 
       const tx = await program.methods
         .confirmBatch()
@@ -300,7 +348,7 @@ export const useAnchorProgram = () => {
         })
         .rpc();
 
-      toast.success(`Batch ${batchId} confirmed! TX: ${tx.slice(0, 8)}...`);
+      toast.success(`Batch confirmed! TX: ${tx.slice(0, 8)}...`);
       return tx;
     } catch (error: any) {
       toast.error(`Error: ${error.message}`);
@@ -308,10 +356,10 @@ export const useAnchorProgram = () => {
     } finally {
       setLoading(false);
     }
-  }, [program, publicKey, findPDA]);
+  }, [program, publicKey, findPDA, connection]);
 
   // Reject Batch
-  const rejectBatch = useCallback(async (batchId: string, comment: string) => {
+  const rejectBatch = useCallback(async (batchNftMint: string, comment: string) => {
     if (!program || !publicKey) {
       throw new Error('Wallet not connected');
     }
@@ -319,11 +367,12 @@ export const useAnchorProgram = () => {
     setLoading(true);
     try {
       const [registryPDA] = await findPDA([Buffer.from('registry')]);
-      const batchIdBN = new BN(batchId);
-      const [batchPDA] = await findPDA([
-        Buffer.from('batch'),
-        batchIdBN.toArrayLike(Buffer, 'le', 8)
-      ]);
+      const mintPk = new PublicKey(batchNftMint);
+      const { batchPda: batchPDA } = await resolveBatchFromNftMint(
+        connection,
+        PROGRAM_ID,
+        mintPk
+      );
 
       const tx = await program.methods
         .rejectBatch(comment)
@@ -334,7 +383,7 @@ export const useAnchorProgram = () => {
         })
         .rpc();
 
-      toast.success(`Batch ${batchId} rejected! TX: ${tx.slice(0, 8)}...`);
+      toast.success(`Batch rejected! TX: ${tx.slice(0, 8)}...`);
       return tx;
     } catch (error: any) {
       toast.error(`Error: ${error.message}`);
@@ -342,13 +391,13 @@ export const useAnchorProgram = () => {
     } finally {
       setLoading(false);
     }
-  }, [program, publicKey, findPDA]);
+  }, [program, publicKey, findPDA, connection]);
 
   // Fractionalize Batch
   const fractionalizeBatch = useCallback(async (
-    batchId: string,
-    tokenMint: string,
-    tokenAccount: string
+    batchNftMint: string,
+    tokenName: string,
+    tokenSymbol: string
   ) => {
     if (!program || !publicKey) {
       throw new Error('Wallet not connected');
@@ -357,25 +406,40 @@ export const useAnchorProgram = () => {
     setLoading(true);
     try {
       const [registryPDA] = await findPDA([Buffer.from('registry')]);
-      const batchIdBN = new BN(batchId);
-      const [batchPDA] = await findPDA([
-        Buffer.from('batch'),
-        batchIdBN.toArrayLike(Buffer, 'le', 8)
-      ]);
+      const mintPk = new PublicKey(batchNftMint);
+      const { tokenId, batchPda: batchPDA } = await resolveBatchFromNftMint(
+        connection,
+        PROGRAM_ID,
+        mintPk
+      );
+      const [fractionalMintPda] = PublicKey.findProgramAddressSync(
+        [Buffer.from('fractional_mint'), tokenId.toArrayLike(Buffer, 'le', 8)],
+        PROGRAM_ID
+      );
+      const sourceTokenAccount = await getAssociatedTokenAddress(mintPk, publicKey);
+      const fractionalTokenAccount = await getAssociatedTokenAddress(
+        fractionalMintPda,
+        publicKey
+      );
 
       const tx = await program.methods
-        .fractionalizeBatch()
+        .fractionalizeBatch(tokenName, tokenSymbol, tokenId)
         .accounts({
           registry: registryPDA,
           batch: batchPDA,
-          tokenMint: new PublicKey(tokenMint),
-          tokenAccount: new PublicKey(tokenAccount),
+          nftMint: mintPk,
+          sourceTokenAccount,
+          tokenMint: fractionalMintPda,
+          tokenAccount: fractionalTokenAccount,
           owner: publicKey,
           tokenProgram: TOKEN_PROGRAM_ID,
+          associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+          rent: SYSVAR_RENT,
+          systemProgram: SystemProgram.programId,
         })
         .rpc();
 
-      toast.success(`Batch ${batchId} fractionalized! TX: ${tx.slice(0, 8)}...`);
+      toast.success(`Batch fractionalized! TX: ${tx.slice(0, 8)}...`);
       return tx;
     } catch (error: any) {
       toast.error(`Error: ${error.message}`);
@@ -383,9 +447,9 @@ export const useAnchorProgram = () => {
     } finally {
       setLoading(false);
     }
-  }, [program, publicKey, findPDA]);
+  }, [program, publicKey, findPDA, connection]);
 
-  /** `batchNftMint` is the batch NFT mint pubkey (base58). PDA seeds: `["batch", mint]`. */
+  /** `batchNftMint` is the batch NFT mint pubkey (base58). Batch PDA is `["batch", token_id]`. */
   const queryBatchInfo = useCallback(async (batchNftMint: string): Promise<Batch> => {
     if (!program) {
       throw new Error('Program not initialized');
@@ -393,9 +457,10 @@ export const useAnchorProgram = () => {
 
     try {
       const mintPk = new PublicKey(batchNftMint);
-      const [batchPDA] = await PublicKey.findProgramAddress(
-        [Buffer.from('batch'), mintPk.toBuffer()],
-        PROGRAM_ID
+      const { batchPda: batchPDA } = await resolveBatchFromNftMint(
+        connection,
+        PROGRAM_ID,
+        mintPk
       );
 
       const batchAccount = await program.account.batch.fetch(batchPDA) as any;
@@ -441,7 +506,7 @@ export const useAnchorProgram = () => {
       toast.error(`Error: Batch not found or ${errorMessage}`);
       throw error;
     }
-  }, [program]);
+  }, [program, connection]);
 
   return {
     program,

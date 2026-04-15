@@ -31,7 +31,7 @@ const OperationCard: React.FC<OperationCardProps> = ({
   fields,
 }) => {
   const [formData, setFormData] = useState<BatchFormData>({
-    batchId: '',
+    nftMint: '',
     nftName: '',
     nftSymbol: '',
     serialNumber: '',
@@ -39,8 +39,8 @@ const OperationCard: React.FC<OperationCardProps> = ({
     uri: '',
     vintageId: '',
     comment: '',
-    tokenMint: '',
-    tokenAccount: '',
+    tokenName: '',
+    tokenSymbol: '',
   });
 
   const [submitting, setSubmitting] = useState(false);
@@ -66,14 +66,14 @@ const OperationCard: React.FC<OperationCardProps> = ({
       await onSubmit(formData);
       // Reset form on success
       setFormData({
-        batchId: '',
+        nftMint: '',
         serialNumber: '',
         quantity: '',
         uri: '',
         vintageId: '',
         comment: '',
-        tokenMint: '',
-        tokenAccount: '',
+        tokenName: '',
+        tokenSymbol: '',
       });
     } catch (error) {
       console.error('Operation failed:', error);

@@ -26,7 +26,8 @@ export interface Batch {
 }
 
 export interface BatchFormData {
-  batchId: string;
+  /** Batch NFT mint address (base58). */
+  nftMint: string;
   /** Metaplex-style NFT metadata for `mint_batch_nft` */
   nftName?: string;
   nftSymbol?: string;
@@ -35,8 +36,9 @@ export interface BatchFormData {
   uri?: string;
   vintageId?: string;
   comment?: string;
-  tokenMint?: string;
-  tokenAccount?: string;
+  /** Fractional SPL token metadata for `fractionalize_batch` */
+  tokenName?: string;
+  tokenSymbol?: string;
 }
 
 export interface WalletContextState {
